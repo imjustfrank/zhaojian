@@ -1,0 +1,20 @@
+# OS & editor
+.DS_Store
+Thumbs.db
+
+# Agent & local task artifacts
+.gemini-task/
+
+# Node / TypeScript / pnpm
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Local runtime & vault data
+.env
+.env.local
+*.db
+*.db-shm
+*.db-wal
