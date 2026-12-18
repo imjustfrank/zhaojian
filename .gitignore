@@ -4,6 +4,7 @@ Thumbs.db
 
 # Agent & local task artifacts
 .gemini-task/
+.agents/.circuit_breaker.json
 
 # Node / TypeScript / pnpm
 node_modules/

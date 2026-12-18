@@ -1,0 +1,16 @@
+{
+  "zhaojian-pre-tool-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|Bash|write_file|edit_file|Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/pre_tool_guard.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

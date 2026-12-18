@@ -1,0 +1,21 @@
+{
+  "name": "@zhaojian-diy/demo-echo",
+  "version": "0.1.0",
+  "type": "module",
+  "zhaojian": {
+    "id": "demo.echo",
+    "title": "回声卡片（DIY 样板）",
+    "description": "用于验证双端 Cordis v4 外部插件扫描、热启停与 LIFO 零残留卸载的最小样板插件。",
+    "category": "diy",
+    "privacyLevel": "USER_CONFIGURED",
+    "permissions": ["rpc:register", "ui:home-widget"],
+    "inject": {
+      "required": ["connection"]
+    },
+    "server": "./server/index.js",
+    "client": "./client/index.js",
+    "defaultConfig": {
+      "greeting": "此刻念起，即得照见。"
+    }
+  }
+}

@@ -1,0 +1,245 @@
+import type { AiConfig, UserPreferences, WisdomDensity } from '@zhaojian/shared/types'
+import { Button, Card, Input, Notice } from '@zhaojian/ui-primitives'
+import type { ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import type { ClientPluginHost, ClientRuntime } from '../runtime/boot.ts'
+import { useClientRuntime } from '../runtime/context.ts'
+
+function SettingsPage() {
+  const runtime = useClientRuntime()
+  const [ai, setAi] = useState<AiConfig>({
+    baseUrl: 'http://127.0.0.1:11434/v1',
+    apiKey: '',
+    model: '',
+  })
+  const [prefs, setPrefs] = useState<UserPreferences>(runtime.getSnapshot().preferences)
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null)
+  const [savedMsg, setSavedMsg] = useState<string | null>(null)
+
+  useEffect(() => {
+    void runtime.connection
+      .call<{ ai: AiConfig; preferences: UserPreferences }>('settings.get')
+      .then((res) => {
+        setAi(res.ai)
+        setPrefs(res.preferences)
+      })
+  }, [runtime])
+
+  const onTest = async () => {
+    setTestResult(null)
+    try {
+      const res = await runtime.connection.call<{ ok: boolean; message: string }>(
+        'ai.testConnection',
+        ai,
+      )
+      setTestResult(res)
+    } catch (err) {
+      setTestResult({ ok: false, message: err instanceof Error ? err.message : String(err) })
+    }
+  }
+
+  const onSave = async () => {
+    setSavedMsg(null)
+    try {
+      const res = await runtime.connection.call<{ ai: AiConfig; preferences: UserPreferences }>(
+        'settings.save',
+        { ai, preferences: prefs },
+      )
+      runtime.updatePreferencesLocal(res.preferences)
+      setSavedMsg('已保存到本机 vault/cordis.patch.yml')
+    } catch (err) {
+      setSavedMsg(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  return (
+    <div style={{ display: 'grid', gap: '16px' }}>
+      <div>
+        <h2 style={{ margin: 0, fontSize: '20px' }}>设置与模型连接</h2>
+        <p style={{ margin: '6px 0 0', fontSize: '13px', color: 'var(--zj-muted)' }}>
+          支持任意 OpenAI 兼容端点（本机 Ollama / LM Studio 或云端模型 API），配置仅保存在本机。
+        </p>
+      </div>
+
+      <Card title="AI 模型配置" subtitle="默认地址指向本机 Ollama (http://127.0.0.1:11434/v1)">
+        <div style={{ display: 'grid', gap: '12px' }}>
+          <div style={{ display: 'grid', gap: '6px', fontSize: '13px' }}>
+            <label htmlFor="ai-base-url">Base URL</label>
+            <Input
+              id="ai-base-url"
+              value={ai.baseUrl}
+              onChange={(e) => setAi({ ...ai, baseUrl: e.target.value })}
+              placeholder="http://127.0.0.1:11434/v1"
+            />
+          </div>
+          <div style={{ display: 'grid', gap: '6px', fontSize: '13px' }}>
+            <label htmlFor="ai-api-key">API Key（本机 Ollama 可留空）</label>
+            <Input
+              id="ai-api-key"
+              type="password"
+              value={ai.apiKey}
+              onChange={(e) => setAi({ ...ai, apiKey: e.target.value })}
+              placeholder="sk-..."
+            />
+          </div>
+          <div style={{ display: 'grid', gap: '6px', fontSize: '13px' }}>
+            <label htmlFor="ai-model">模型名称</label>
+            <Input
+              id="ai-model"
+              value={ai.model}
+              onChange={(e) => setAi({ ...ai, model: e.target.value })}
+              placeholder="例如 qwen2.5:14b / deepseek-chat / gpt-4o-mini"
+            />
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <Button variant="secondary" onClick={() => void onTest()}>
+              测试连接
+            </Button>
+            <Button onClick={() => void onSave()}>保存配置</Button>
+          </div>
+          {testResult && (
+            <Notice tone={testResult.ok ? 'success' : 'danger'}>{testResult.message}</Notice>
+          )}
+        </div>
+      </Card>
+
+      <Card title="无压体验偏好" subtitle="所有选项均可随时调整，绝无打卡或催促提醒">
+        <div style={{ display: 'grid', gap: '12px' }}>
+          <div style={{ display: 'grid', gap: '6px', fontSize: '13px' }}>
+            <label htmlFor="pref-nickname">称呼（选填）</label>
+            <Input
+              id="pref-nickname"
+              value={prefs.nickname}
+              onChange={(e) => setPrefs({ ...prefs, nickname: e.target.value })}
+              placeholder="怎么称呼你？"
+            />
+          </div>
+          <div style={{ display: 'grid', gap: '6px', fontSize: '13px' }}>
+            <label htmlFor="pref-wisdom-density">佛学智慧映照浓度</label>
+            <select
+              id="pref-wisdom-density"
+              value={prefs.wisdomDensity}
+              onChange={(e) =>
+                setPrefs({ ...prefs, wisdomDensity: e.target.value as WisdomDensity })
+              }
+              style={{
+                padding: '9px 12px',
+                borderRadius: '10px',
+                border: '1px solid var(--zj-border)',
+                background: 'var(--zj-surface)',
+              }}
+            >
+              <option value="gentle">柔和白话</option>
+              <option value="insight">点睛映照（默认）</option>
+              <option value="zen">深入禅观</option>
+            </select>
+          </div>
+          <div style={{ display: 'grid', gap: '6px', fontSize: '13px' }}>
+            <label htmlFor="pref-question-limit">
+              随心问每日最多提问数（0 = 只倾听不提问，最多 5 问）
+            </label>
+            <Input
+              id="pref-question-limit"
+              type="number"
+              min={0}
+              max={5}
+              value={prefs.dailyQuestionLimit}
+              onChange={(e) =>
+                setPrefs({
+                  ...prefs,
+                  dailyQuestionLimit: Math.max(0, Math.min(5, Number(e.target.value) || 0)),
+                })
+              }
+            />
+          </div>
+          <div>
+            <Button onClick={() => void onSave()}>保存偏好</Button>
+          </div>
+          {savedMsg && <Notice tone="success">{savedMsg}</Notice>}
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+function OnboardingOverlay({ children }: { children: ReactNode }) {
+  const runtime = useClientRuntime()
+  const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot, runtime.getSnapshot)
+  const [dismissed, setDismissed] = useState(state.preferences.onboardingCompleted)
+
+  const finishOnboarding = async (goSettings: boolean) => {
+    setDismissed(true)
+    const next = { ...state.preferences, onboardingCompleted: true }
+    runtime.updatePreferencesLocal(next)
+    await runtime.connection.call('settings.save', { preferences: next })
+    if (goSettings) runtime.navigate('/settings')
+  }
+
+  return (
+    <>
+      {children}
+      {!dismissed && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(39, 37, 34, 0.35)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+            zIndex: 50,
+          }}
+        >
+          <Card
+            title="欢迎来到「照见」"
+            subtitle="30 秒轻松了解，随时可跳过"
+            style={{ maxWidth: '460px', width: '100%' }}
+          >
+            <p style={{ margin: '0 0 12px', fontSize: '14px', lineHeight: 1.7 }}>
+              这里没有打卡连胜、没有未完成待办。想起来时点一下心情，想聊时打开随心记说两句——
+              <strong>不需要每天都来，也不需要写什么。</strong>
+            </p>
+            <p style={{ margin: '0 0 18px', fontSize: '13px', color: 'var(--zj-muted)' }}>
+              所有记录 100% 留在本机 Vault（SQLite + 可读 Markdown）。建议先配置本机 Ollama
+              或常用模型 API。
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <Button variant="ghost" onClick={() => void finishOnboarding(false)}>
+                先随便看看
+              </Button>
+              <Button onClick={() => void finishOnboarding(true)}>去配置模型</Button>
+            </div>
+          </Card>
+        </div>
+      )}
+    </>
+  )
+}
+
+export function registerSettingsAndOnboarding(runtime: ClientRuntime) {
+  runtime.mountBuiltinClientPlugin('core.settings', (host: ClientPluginHost) => {
+    host.ctx.effect(() =>
+      host.slots.registerList('sidebar.nav', 'core.settings', {
+        id: 'nav.settings',
+        label: '设置',
+        route: '/settings',
+        order: 95,
+      }),
+    )
+    host.ctx.effect(() =>
+      host.slots.registerKeyed('page.routes', 'core.settings', '/settings', {
+        route: '/settings',
+        title: '设置',
+        component: SettingsPage,
+      }),
+    )
+    host.ctx.effect(() =>
+      host.slots.registerHoc('shell.overlay', 'core.settings', {
+        id: 'overlay.onboarding',
+        order: 10,
+        wrapper: OnboardingOverlay,
+      }),
+    )
+  })
+}

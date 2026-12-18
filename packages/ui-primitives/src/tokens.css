@@ -1,0 +1,29 @@
+:root {
+  --zj-bg: #f7f5f0;
+  --zj-surface: #ffffff;
+  --zj-surface-subtle: #f1ede4;
+  --zj-text: #272522;
+  --zj-muted: #767067;
+  --zj-border: #e6dfd3;
+  --zj-accent: #5e7c6a;
+  --zj-accent-hover: #4c6857;
+  --zj-accent-soft: #e8f0eb;
+  --zj-success: #3e7b58;
+  --zj-warn: #b07d32;
+  --zj-danger: #b54b45;
+  --zj-radius: 12px;
+  --zj-shadow: 0 2px 12px rgba(39, 37, 34, 0.05);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--zj-bg);
+  color: var(--zj-text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

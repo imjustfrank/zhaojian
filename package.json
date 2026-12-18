@@ -1,0 +1,33 @@
+{
+  "name": "zhaojian",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@zhaojian/host & npm run dev --workspace=@zhaojian/client",
+    "build": "npm run build --workspace=@zhaojian/client && npm run build --workspace=@zhaojian/host",
+    "start": "node --import tsx apps/host/src/cli.ts",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit",
+    "lint": "biome lint .",
+    "format:check": "biome format .",
+    "format": "biome format --write .",
+    "arch:lint": "node scripts/arch_lint.mjs",
+    "guard:tests": "node scripts/guard_tests.mjs",
+    "test": "vitest run",
+    "gate": "bash scripts/gate_check.sh"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^22.15.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.8.3",
+    "vitest": "^5.1.2"
+  }
+}
