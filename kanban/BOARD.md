@@ -12,6 +12,7 @@
 - *(暂无卡点)*
 
 ## Done
+- **`CARD-17` 更新中英文双语 README（默认中文 `README.md` + `README.en.md`）**：更新默认中文 `README.md` 并新增对等英文版 `README.en.md`，顶部支持双向互跳，同步刷新 `~/.zhaojian/{config,data,docs}` 双源存储、7 个已交付插件清单与最新技术栈。
 - **`CARD-11` 佛学智慧映照与《今日一页》自动回顾（`wisdom.buddhism` & `core.daily-page`）**：落地三档佛学映照插件（`gentle` / `insight` / `zen` 外置模板 + 无模型本地降级）与双端《今日一页》插件（按需生成、缓存、手动重生成、按日回看、全天留白与稀疏态温柔降级，按 `CARD-16` 规范归档至 `docs/plugins/core.daily-page/YYYY-MM-DD.md`），热关闭智慧/心情插件无报错降级。
 - **`CARD-10` 随心记聊天界面与“每日最多 5 问”对话规则（`capture.mind-chat` & `skill.mind-ask`）**：落地 `skill.mind-ask` 确定性状态机（每日上限 0~5 问、跳过不重复、郁闷先关心、结束态不追问、弱依赖心情插件优雅降级）与 `capture.mind-chat` 双端流式聊天插件（打字机流式回应、快捷回复、跳过/结束、单条删除与首页卡片）。
 - **`CARD-16` `docs/` 命名空间收敛（`user/` + `plugins/<plugin-id>/`）与 AI 记忆分层文档定稿**：确立 `docs/user/`（用户自有/外部目录原地映射，零侵入不拷贝）与 `docs/plugins/<plugin-id>/` 两分隔离结构，SQLite `documents` 新增 `owner` 字段与按 `owner` 过滤，底座提供插件专属安全文档 API，并同步定稿 `docs/tech_design.md` 中的 AI 记忆与成长对比闭环（10 组 27 条全绿）。

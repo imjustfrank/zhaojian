@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="430" viewBox="0 0 1200 430"
+     role="img" aria-labelledby="title desc">
+  <title id="title">照见双端 Cordis v4 微内核与 ~/.zhaojian 双源存储架构</title>
+  <desc id="desc">左侧展示浏览器前端宿主与本地 Node 后端宿主通过 127.0.0.1 RPC 同构运行 7 个热插拔插件；右侧展示 ~/.zhaojian 下 config、data、docs 三层隔离与 user/plugins 双命名空间存储。</desc>
+
+  <rect width="1200" height="430" rx="24" fill="#f7f5f0" stroke="#e6dfd3" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="48" y="52"
+        font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif"
+        font-size="24" font-weight="700" fill="#272522">双端同构微内核与本地双源存储</text>
+  <text x="410" y="52"
+        font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+        font-size="18" fill="#767067">127.0.0.1 ONLY · ZERO CLOUD LOCK-IN</text>
+
+  <!-- LEFT PANEL: Dual-End Cordis v4 -->
+  <g transform="translate(48 80)">
+    <rect x="0" y="0" width="540" height="308" rx="16" fill="#ffffff" stroke="#e6dfd3" stroke-width="1.5"/>
+    <text x="24" y="36" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="20" font-weight="600" fill="#5e7c6a">双端同构 Cordis v4 插件体系</text>
+
+    <!-- Browser Client Box -->
+    <rect x="24" y="56" width="492" height="72" rx="12" fill="#f7f5f0" stroke="#e6dfd3" stroke-width="1.2"/>
+    <text x="42" y="86" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="20" font-weight="600" fill="#272522">Browser Client（apps/client）</text>
+    <text x="42" y="114" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" fill="#767067">ui-slots · importmap 单例 · 热插拔零残留</text>
+
+    <!-- Connector -->
+    <line x1="270" y1="128" x2="270" y2="160" stroke="#5e7c6a" stroke-width="2"/>
+    <rect x="148" y="132" width="244" height="24" rx="12" fill="#e8f0eb"/>
+    <text x="270" y="150" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="600" fill="#5e7c6a">Unary &amp; Stream RPC</text>
+
+    <!-- Node Host Box -->
+    <rect x="24" y="160" width="492" height="72" rx="12" fill="#f7f5f0" stroke="#e6dfd3" stroke-width="1.2"/>
+    <text x="42" y="190" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="20" font-weight="600" fill="#272522">Node Host（apps/host）</text>
+    <text x="42" y="218" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" fill="#767067">storage · ai(LOCAL_ONLY) · 单行道串行启停</text>
+
+    <!-- Unified Plugins Bar -->
+    <rect x="24" y="246" width="492" height="44" rx="12" fill="#e8f0eb" stroke="#5e7c6a" stroke-width="1.2"/>
+    <text x="270" y="274" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="19" font-weight="600" fill="#272522">统一入口 plugins/ · 7 个内置插件免重启热启停</text>
+  </g>
+
+  <!-- Arrow between left and right -->
+  <path d="M 596 234 L 626 234" stroke="#5e7c6a" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 618 226 L 628 234 L 618 242" fill="none" stroke="#5e7c6a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- RIGHT PANEL: ~/.zhaojian/ Hybrid Storage -->
+  <g transform="translate(636 80)">
+    <rect x="0" y="0" width="516" height="308" rx="16" fill="#ffffff" stroke="#e6dfd3" stroke-width="1.5"/>
+    <text x="24" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="20" font-weight="700" fill="#5e7c6a">~/.zhaojian/ 本机三层隔离</text>
+
+    <!-- config/ -->
+    <rect x="24" y="56" width="468" height="62" rx="12" fill="#f7f5f0" stroke="#e6dfd3" stroke-width="1.2"/>
+    <text x="42" y="84" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="19" font-weight="600" fill="#272522">config/cordis.patch.yml</text>
+    <text x="42" y="108" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="18" fill="#767067">唯一配置：模型、偏好、文档目录与插件开关</text>
+
+    <!-- data/ -->
+    <rect x="24" y="130" width="468" height="68" rx="12" fill="#f7f5f0" stroke="#e6dfd3" stroke-width="1.2"/>
+    <text x="42" y="158" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="19" font-weight="600" fill="#272522">data/zhaojian.db (SQLite)</text>
+    <text x="42" y="184" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="18" fill="#767067">高频结构化真相源（心情/对话/信号）+ MD 索引</text>
+
+    <!-- docs/ -->
+    <rect x="24" y="210" width="468" height="80" rx="12" fill="#e8f0eb" stroke="#5e7c6a" stroke-width="1.2"/>
+    <text x="42" y="238" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="19" font-weight="600" fill="#272522">docs/user/  &amp;  docs/plugins/&lt;id&gt;/</text>
+    <text x="42" y="264" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="18" fill="#5e7c6a">长文 Markdown 真相源 · 支持原地映射外部目录</text>
+  </g>
+</svg>
