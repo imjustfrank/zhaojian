@@ -1,0 +1,26 @@
+{
+  "name": "@zhaojian-builtin/theme-serene-light",
+  "version": "0.1.0",
+  "type": "module",
+  "zhaojian": {
+    "id": "theme.serene-light",
+    "title": "温润浅色主题",
+    "description": "照见默认温润浅色视觉主题，将纸墨暖灰与静谧草木绿 CSS 令牌注入根文档，并在停用或卸载时零残留还原。",
+    "category": "theme",
+    "privacyLevel": "LOCAL_ONLY",
+    "permissions": [
+      "rpc:register",
+      "ui:theme"
+    ],
+    "inject": {
+      "required": [
+        "connection"
+      ]
+    },
+    "server": "./server/index.ts",
+    "client": "./client/index.tsx",
+    "defaultConfig": {
+      "variant": "serene-light"
+    }
+  }
+}

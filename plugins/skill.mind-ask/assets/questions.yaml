@@ -1,0 +1,232 @@
+version: 1
+questions:
+  # 情绪觉察（emotion）
+  - id: q-emotion-01
+    category: emotion
+    moodHint: any
+    text: 如果把此刻心里的感觉比作一种天气，它现在像什么？
+    quickReplies:
+      - 晴朗透气
+      - 淡淡多云
+      - 有点闷热
+      - 飘着小雨
+
+  - id: q-emotion-02
+    category: emotion
+    moodHint: low
+    text: 今天有没有哪一小会儿，心里突然沉了一下？不用讲道理，说说那个瞬间就好。
+    quickReplies:
+      - 有一点，想说说
+      - 说不清，就是有点闷
+      - 还好，已经过去了
+
+  - id: q-emotion-03
+    category: emotion
+    moodHint: any
+    text: 此时此刻，你心里最占位置的一件事是什么？
+    quickReplies:
+      - 手头还没做完的事
+      - 刚想到的人或对话
+      - 其实挺空的，没装太多
+
+  - id: q-emotion-04
+    category: emotion
+    moodHint: low
+    text: 如果现在允许自己先放下一件紧绷的事，哪怕只放十分钟，你想先放哪件？
+    quickReplies:
+      - 还没回复的消息
+      - 对明天的担心
+      - 别人怎么看我
+      - 先什么都不想
+
+  - id: q-emotion-05
+    category: emotion
+    moodHint: calm
+    text: 今天有没有哪一刻，你忽然觉得自己其实挺松弛的？
+    quickReplies:
+      - 喝水或发呆的时候
+      - 忙完一小件事以后
+      - 还没遇到，正在找
+
+  - id: q-emotion-06
+    category: emotion
+    moodHint: bright
+    text: 最近有没有什么小小的念头，一想起来就让你心里亮了一下？
+    quickReplies:
+      - 期待接下来的安排
+      - 刚完成一件小事
+      - 想到喜欢的人或物
+
+  # 日常片段（daily）
+  - id: q-daily-01
+    category: daily
+    moodHint: any
+    text: 今天到现在为止，哪一个不起眼的小瞬间最先浮现在你脑海里？
+    quickReplies:
+      - 路上的光影或风
+      - 吃到的某一口食物
+      - 一段短暂的对话
+      - 安静坐着的一会儿
+
+  - id: q-daily-02
+    category: daily
+    moodHint: any
+    text: 今天吃过或者喝过的东西里，哪一样让你觉得还挺舒服？
+    quickReplies:
+      - 一杯热饮或凉水
+      - 简单但合胃口的饭
+      - 还没顾上好好吃
+
+  - id: q-daily-03
+    category: daily
+    moodHint: calm
+    text: 如果给今天的节奏打个比方，它更像散步、赶路，还是原地歇脚？
+    quickReplies:
+      - 慢慢散步
+      - 一路小跑赶路
+      - 原地歇脚放空
+      - 时快时慢
+
+  - id: q-daily-04
+    category: daily
+    moodHint: bright
+    text: 今天有没有一件很小的事，做完以后让你顺手松了口气？
+    quickReplies:
+      - 清掉了一个待办
+      - 收拾了一下桌面
+      - 准时休息了一会儿
+
+  - id: q-daily-05
+    category: daily
+    moodHint: any
+    text: 今天你把最多注意力花在了哪里？回过头看，觉得值吗？
+    quickReplies:
+      - 挺投入，也算踏实
+      - 被琐事切碎了
+      - 纯粹放空，挺好的
+
+  - id: q-daily-06
+    category: daily
+    moodHint: calm
+    text: 接下来这几个小时，你最想留给自己的一小段安静时间用来做什么？
+    quickReplies:
+      - 泡杯茶或散散步
+      - 刷点轻松的内容
+      - 早点洗漱躺平
+
+  # 身体感受（body）
+  - id: q-body-01
+    category: body
+    moodHint: any
+    text: 先轻轻扫一眼现在的身体，肩膀、眉头或呼吸，哪一处最想松一松？
+    quickReplies:
+      - 肩颈有点僵
+      - 眼睛发酸发干
+      - 呼吸偏浅
+      - 整体挺舒展
+
+  - id: q-body-02
+    category: body
+    moodHint: low
+    text: 如果给今天的精力画一条电量条，现在大概还剩几格？
+    quickReplies:
+      - 快满格，精力不错
+      - 一半左右，够用
+      - 只剩一两格，想省电
+      - 已经红灯，需要充会儿电
+
+  - id: q-body-03
+    category: body
+    moodHint: any
+    text: 昨晚睡得怎么样，醒来那一刻身体觉得轻快还是沉？
+    quickReplies:
+      - 睡得挺沉，醒来轻快
+      - 一般，勉强够用
+      - 没睡踏实，有点困
+
+  - id: q-body-04
+    category: body
+    moodHint: calm
+    text: 今天有走到户外吹吹风、晒晒光，或者伸个大懒腰吗？
+    quickReplies:
+      - 出去走了一会儿
+      - 隔窗看了看外面
+      - 一直在室内，正想活动下
+
+  - id: q-body-05
+    category: body
+    moodHint: low
+    text: 现在身体有没有在悄悄提醒你什么小需要，比如喝口水、闭眼歇会儿？
+    quickReplies:
+      - 确实该喝口水了
+      - 想离开屏幕一会儿
+      - 肚子有点饿
+      - 暂时都还好
+
+  - id: q-body-06
+    category: body
+    moodHint: bright
+    text: 最近哪一种身体活动，哪怕只有几分钟，会让你做完觉得整个人活过来？
+    quickReplies:
+      - 慢慢散步
+      - 拉伸或深呼吸
+      - 洗个热水澡
+      - 听歌晃一晃
+
+  # 人际与兴趣（connection）
+  - id: q-connection-01
+    category: connection
+    moodHint: any
+    text: 今天和人打交道以后，你更想继续聊两句，还是回到自己的小空间待着？
+    quickReplies:
+      - 想安静独处一会儿
+      - 遇到投缘的可以聊聊
+      - 今天基本都在独处，很自在
+
+  - id: q-connection-02
+    category: connection
+    moodHint: bright
+    text: 最近有没有哪个人的一句话、一个小举动，让你觉得心里暖了一下？
+    quickReplies:
+      - 有，记得挺清楚
+      - 陌生人的一次顺手善意
+      - 暂时没有，自己照顾自己也很好
+
+  - id: q-connection-03
+    category: connection
+    moodHint: any
+    text: 最近有没有什么事，不需要任何理由，单是想想就愿意花点时间去折腾？
+    quickReplies:
+      - 看书、看片或听歌
+      - 动手做点小东西
+      - 吃点好吃的、逛逛街
+      - 暂时只想好好歇着
+
+  - id: q-connection-04
+    category: connection
+    moodHint: low
+    text: 今天有没有哪段沟通让你觉得有点费劲，或者说出口的话跟心里想的不太一样？
+    quickReplies:
+      - 有一点，懒得再解释
+      - 还好，只是有点累
+      - 没有，今天交流挺顺
+
+  - id: q-connection-05
+    category: connection
+    moodHint: calm
+    text: 如果今晚可以无负担地给一位老朋友发一条短短的问候，你会发什么？
+    quickReplies:
+      - 最近过得怎么样
+      - 刚看到一个好玩的想到你
+      - 改天约顿饭
+      - 先放心里，改天再发
+
+  - id: q-connection-06
+    category: connection
+    moodHint: bright
+    text: 最近你发现过什么不起眼的小爱好或小物件，让平凡日子多了点意思？
+    quickReplies:
+      - 一首歌或一本书
+      - 一种新口味的茶或咖啡
+      - 随手记下来的零碎想法
+      - 还在慢慢发现中
