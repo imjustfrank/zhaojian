@@ -54,19 +54,45 @@ export const PluginToggleInputSchema = z.object({
   enabled: z.boolean(),
 })
 
+const SAFE_PLUGIN_ID_RE = /^[a-zA-Z0-9._-]+$/
+
 const SAFE_MD_REL_PATH = z
   .string()
   .min(1, '文档路径不能为空')
   .max(300, '文档路径过长')
-  .refine(
-    (p) =>
-      !p.includes('\0') &&
-      !p.startsWith('/') &&
-      !p.startsWith('\\') &&
-      !p.split(/[\\/]/).includes('..') &&
-      p.toLowerCase().endsWith('.md'),
-    '仅允许文档目录内的相对 .md 路径，禁止路径穿越',
-  )
+  .refine((p) => {
+    const normalized = p.replaceAll('\\', '/')
+    if (
+      normalized.includes('\0') ||
+      normalized.startsWith('/') ||
+      !normalized.toLowerCase().endsWith('.md')
+    ) {
+      return false
+    }
+    const segments = normalized.split('/')
+    if (segments.some((s) => s === '' || s === '.' || s === '..')) {
+      return false
+    }
+    if (segments[0] === 'user') {
+      return segments.length >= 2
+    }
+    if (segments[0] === 'plugins') {
+      const pluginId = segments[1]
+      return (
+        segments.length >= 3 &&
+        pluginId !== undefined &&
+        SAFE_PLUGIN_ID_RE.test(pluginId) &&
+        !pluginId.includes('..')
+      )
+    }
+    return false
+  }, '文档路径必须位于 user/ 或 plugins/<plugin-id>/ 命名空间内且为 .md 文件，禁止路径穿越')
+
+export const DocumentListInputSchema = z
+  .object({
+    owner: z.string().min(1).max(120).optional(),
+  })
+  .optional()
 
 export const DocumentPathInputSchema = z.object({
   relPath: SAFE_MD_REL_PATH,

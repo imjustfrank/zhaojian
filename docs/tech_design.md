@@ -313,24 +313,30 @@ patches:
 | **`DailyPage`** | 按需生成并缓存的《今日一页》 | `date`, `moodFlow[]`, `highlights[]`, `extractedItinerary?[]`, `reflection`, `wisdomMapping?`, `mirrorReply`, `generatedAt` |
 | **`CharacterProfile`** | 演化中的虚拟角色画像（V2 启用完整演化） | `nickname?`, `baseInfo`, `dimensions?`, `stateTags[]`, `observedTraits[]`, `wisdomDensity`, `dailyQuestionLimit` |
 
-### 5.2 数据层封装范式（`better-sqlite3` 原生 SQL 函数 + 单向 Markdown 投影）
+### 5.2 数据层与 AI 记忆分层规范（双源分治 + 插件命名空间隔离）
 
-1. **TS 函数直接包装原生参数化 SQL（零 ORM 黑盒）**：
-   * 所有业务表读写统一收敛在 `storage` 底座服务内（禁止插件绕过 `storage` 直连裸文件），用最直观的 TS 函数封装预编译参数化 SQL，并通过 `PRAGMA user_version` 按版本号顺序执行建表/升级 SQL。
-2. **SQLite 唯一真相源 → Markdown Vault 单向幂等投影**：
-   * 所有查询、统计、状态机判断 **100% 只读 SQLite（`data.db`）**；
-   * 每次写入/删除心情、对话或生成《今日一页》后，顺手调用纯函数渲染器将最新记录覆盖写出到 `~/.zhaojian/vault/daily/YYYY-MM-DD.md` 或 `moods/YYYY-MM.md`；
-   * **严禁做 Markdown → SQLite 双向同步**。哪怕删光整个 `daily/` 文件夹，也可从 `data.db` 一键无损重建全部人类可读 Markdown 档案。
+1. **按数据性质分治真相源（Hybrid Source of Truth）**：
+   * **高频结构化交互流水（SQLite `data/zhaojian.db` 为唯一真相源）**：`MoodEntry`、`ChatMessage`、`LifeSignal`、`OpenThread` 及 `documents` 元数据索引。所有查询、统计与状态机 100% 走预编译参数化 SQL（`better-sqlite3` + `PRAGMA user_version`）；喂给 AI 时在**纯内存**中动态渲染为极简 Markdown 上下文，用完即焚、不落盘碎片副本。
+   * **长文与高密度沉淀档案（Markdown `docs/` 为唯一真相源）**：顶层严格只分 **`user/`** 与 **`plugins/<plugin-id>/`** 两区，禁止插件在根目录乱建文件夹：
+     * `docs/user/`（或用户指定的本机已有外部目录，原地映射不拷贝、零 `plugins/` 侵入）：用户日记、周记、随笔与历史笔记。
+     * `docs/plugins/<plugin-id>/`：由底座 `writePluginDocument(pluginId, ...)` 强制隔离的插件专属产出区——例如 `core.daily-page/YYYY-MM-DD.md`（每日总结）、`core.profile/profile.md`（永远唯一 1 份的当前活体画像）、`growth.reports/YYYY-MM.md`（按阶段留存的历史画像与 AI 总结快照，专用于跨阶段对比、看见用户成长）。
+2. **最简同步与防文件爆炸铁律**：
+   * 不引入 `fs.watch` 后台监听，仅在宿主启动、App 内读写及用户手动点击「刷新文档索引」时增量同步 `documents` 索引（按 `owner` 区分 `'user'` 与具体 `<plugin-id>`）。
+   * 生命周期铁律：**临时原料留内存、活体状态单文件覆盖、周期归档按日期唯一命名、阶段成长快照按月留档不覆盖旧阶段**。
 
 ```text
-~/.zhaojian/vault/
-├── cordis.patch.yml     # 用户级插件启停、模型配置与外部插件挂载覆盖层（升级不覆盖）
-├── data.db              # SQLite 主库（唯一真相源，V2 启用内置 FTS5 trigram 中文检索）
-├── profile.md           # 角色档案（单向投影，人类可读）
-├── daily/               # 《今日一页》与当日对话导出（2026-12-18.md）
-├── moods/               # 月度心情记录导出（2026-12.md）
-├── reports/             # 15/30/60 天《阶段人物志》导出（V2）
-└── plugins/             # 用户本机 DIY 插件与 V3 AI Creator Mode 生成插件目录
+~/.zhaojian/
+├── config/
+│   └── cordis.patch.yml            # 唯一运行期配置（AI / 偏好 / userDocsDir / 插件启停与 config）
+├── data/
+│   ├── zhaojian.db (+ -wal / -shm) # 结构化流水真相源 + documents 元数据索引
+│   └── plugins/<plugin-id>/        # [按需] 插件私有非文本文件/缓存
+└── docs/
+    ├── user/                       # 用户自有 Markdown（或原地映射用户本机已有目录，不拷贝）
+    └── plugins/
+        ├── core.daily-page/        # 《今日一页》插件专属（YYYY-MM-DD.md）
+        ├── core.profile/           # 角色画像插件专属（V2：唯一 1 份 profile.md）
+        └── growth.reports/         # 阶段复盘插件专属（V2：YYYY-MM.md 成长时间轴快照）
 ```
 
 ---

@@ -20,7 +20,8 @@ async function main() {
   console.log(`[照见] 本地服务已启动: ${url}`)
   console.log(`[照见] 配置目录: ${app.configDir}`)
   console.log(`[照见] 数据目录: ${app.dataDir}`)
-  console.log(`[照见] 文档目录: ${app.getDocsDir()}`)
+  console.log(`[照见] 用户文档目录: ${app.getDocsDir()}`)
+  console.log(`[照见] 插件文档目录: ${app.pluginDocsDir}`)
 
   if (!noOpen && process.platform === 'darwin') {
     execFile('open', [url])

@@ -102,7 +102,7 @@ zhaojian/
 └── package.json                       # npm workspaces 根配置与统一命令入口
 ```
 
-*(注：运行期个人配置与数据不在仓库内，统一保存在本机 `~/.zhaojian/` 并按职责极简三分：`config/cordis.patch.yml` 存唯一配置、`data/zhaojian.db`（及按需 `data/plugins/<plugin-id>/`）存结构化真相源与 MD 索引、`docs/`（可在设置页指向本机任意已有 Markdown 目录，不拷贝）存用户长文/日记 Markdown 真相源；所有插件代码统一归属仓库 `plugins/` 单一入口。)*
+*(注：运行期个人配置与数据不在仓库内，统一保存在本机 `~/.zhaojian/` 并按职责极简三分：`config/cordis.patch.yml` 存唯一配置；`data/zhaojian.db`（及按需 `data/plugins/<plugin-id>/`）存高频结构化真相源与 MD 元数据索引；`docs/` 顶层严格两分——`docs/user/` 存用户自有/外部原地映射的 Markdown（不拷贝、零侵入），`docs/plugins/<plugin-id>/` 按插件 ID 严格隔离各插件产出的 Markdown；所有插件代码统一归属仓库 `plugins/` 单一入口。)*
 
 ---
 

@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {
   AiConfigSchema,
+  DocumentListInputSchema,
   DocumentPathInputSchema,
   DocumentWriteInputSchema,
   PluginToggleInputSchema,
@@ -33,6 +34,7 @@ export interface HostApp {
   homeDir: string
   configDir: string
   dataDir: string
+  pluginDocsDir: string
   getDocsDir: () => string
   token: string
   server?: RunningWebServer | undefined
@@ -54,10 +56,10 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   docsDir: '',
 }
 
-function resolveDocsDir(homeDir: string, configuredDocsDir: string): string {
+function resolveUserDocsDir(homeDir: string, configuredDocsDir: string): string {
   const trimmed = configuredDocsDir.trim()
   if (!trimmed) {
-    return path.join(homeDir, 'docs')
+    return path.join(homeDir, 'docs', 'user')
   }
   if (trimmed.startsWith('~/')) {
     return path.join(os.homedir(), trimmed.slice(2))
@@ -69,6 +71,7 @@ export async function createHostApp(options: HostAppOptions = {}): Promise<HostA
   const homeDir = path.resolve(options.homeDir ?? path.join(os.homedir(), '.zhaojian'))
   const configDir = path.join(homeDir, 'config')
   const dataDir = path.join(homeDir, 'data')
+  const pluginDocsDir = path.join(homeDir, 'docs', 'plugins')
   const token = crypto.randomBytes(24).toString('hex')
   const ctx = new Context()
 
@@ -88,12 +91,17 @@ export async function createHostApp(options: HostAppOptions = {}): Promise<HostA
     ? parsedPrefs.data
     : { ...DEFAULT_PREFERENCES }
 
-  const initialDocsDir = options.docsDir
+  const initialUserDocsDir = options.docsDir
     ? path.resolve(options.docsDir)
-    : resolveDocsDir(homeDir, preferences.docsDir)
+    : resolveUserDocsDir(homeDir, preferences.docsDir)
 
   // Mount L1 zhaojian-base services on Server Cordis
-  new StorageService(ctx, { dataDir, docsDir: initialDocsDir, dbPath: options.dbPath })
+  new StorageService(ctx, {
+    dataDir,
+    userDocsDir: initialUserDocsDir,
+    pluginDocsDir,
+    dbPath: options.dbPath,
+  })
   new AiService(ctx, initialAi)
   new ConnectionService(ctx)
   new PluginManagerService(ctx, {
@@ -118,7 +126,7 @@ export async function createHostApp(options: HostAppOptions = {}): Promise<HostA
   ctx.connection.registerRpc(ctx, 'zhaojian-base', 'settings.get', () => ({
     ai: ctx.ai.getConfig(),
     preferences,
-    docsDir: ctx.storage.getDocsDir(),
+    docsDir: ctx.storage.getUserDocsDir(),
   }))
 
   ctx.connection.registerRpc(ctx, 'zhaojian-base', 'settings.save', (params) => {
@@ -130,9 +138,9 @@ export async function createHostApp(options: HostAppOptions = {}): Promise<HostA
     }
     if (input.preferences !== undefined) {
       const validPrefs = UserPreferencesSchema.parse(input.preferences)
-      const nextDocsDir = resolveDocsDir(homeDir, validPrefs.docsDir)
-      if (nextDocsDir !== ctx.storage.getDocsDir()) {
-        ctx.storage.setDocsDir(nextDocsDir)
+      const nextDocsDir = resolveUserDocsDir(homeDir, validPrefs.docsDir)
+      if (nextDocsDir !== ctx.storage.getUserDocsDir()) {
+        ctx.storage.setUserDocsDir(nextDocsDir)
       }
       preferences = validPrefs
       upsertPatchById(configDir, 'preferences', { config: { ...validPrefs } })
@@ -140,7 +148,7 @@ export async function createHostApp(options: HostAppOptions = {}): Promise<HostA
     return {
       ai: ctx.ai.getConfig(),
       preferences,
-      docsDir: ctx.storage.getDocsDir(),
+      docsDir: ctx.storage.getUserDocsDir(),
     }
   })
 
@@ -150,7 +158,10 @@ export async function createHostApp(options: HostAppOptions = {}): Promise<HostA
   })
 
   // Unified Markdown document source-of-truth RPCs
-  ctx.connection.registerRpc(ctx, 'zhaojian-base', 'docs.list', () => ctx.storage.listDocuments())
+  ctx.connection.registerRpc(ctx, 'zhaojian-base', 'docs.list', (params) => {
+    const parsed = DocumentListInputSchema.parse(params)
+    return ctx.storage.listDocuments(parsed?.owner)
+  })
 
   ctx.connection.registerRpc(ctx, 'zhaojian-base', 'docs.read', (params) => {
     const { relPath } = DocumentPathInputSchema.parse(params)
@@ -180,7 +191,7 @@ export async function createHostApp(options: HostAppOptions = {}): Promise<HostA
     homeDir,
     configDir,
     dataDir,
-    docsDir: ctx.storage.getDocsDir(),
+    docsDir: ctx.storage.getUserDocsDir(),
     plugins: ctx.pluginManager.listPlugins(),
     preferences,
     aiConfigured: ctx.ai.isConfigured(),
@@ -201,7 +212,8 @@ export async function createHostApp(options: HostAppOptions = {}): Promise<HostA
     homeDir,
     configDir,
     dataDir,
-    getDocsDir: () => ctx.storage.getDocsDir(),
+    pluginDocsDir,
+    getDocsDir: () => ctx.storage.getUserDocsDir(),
     token,
     server,
     getBootPayload,

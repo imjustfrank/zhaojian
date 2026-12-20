@@ -70,7 +70,7 @@ function SettingsPage() {
     setSyncResult(null)
     try {
       const res = await app.connection.call<DocumentSyncResult>('docs.sync', {})
-      setActiveDocsDir(res.docsDir)
+      setActiveDocsDir(res.userDocsDir)
       setSyncResult({
         tone: 'success',
         text: `文档索引已同步：共 ${res.total} 篇 Markdown（新增/更新 ${res.updated}，清理 ${res.removed}）。`,
@@ -192,17 +192,17 @@ function SettingsPage() {
       </Card>
 
       <Card
-        title="文档目录（Markdown 真相源）"
-        subtitle="可直接指向本机已有的日记/笔记文件夹（原地索引读写，不拷贝副本）；留空则使用默认 docs/ 目录"
+        title="用户文档目录（Markdown 真相源）"
+        subtitle="可直接指向本机已有的日记/笔记文件夹（原地映射为 user/ 空间，不拷贝、零侵入）；插件产出统一隔离在 docs/plugins/<plugin-id>/"
       >
         <div style={{ display: 'grid', gap: '12px' }}>
           <div style={{ display: 'grid', gap: '6px', fontSize: '13px' }}>
-            <label htmlFor="pref-docs-dir">文档目录路径（支持绝对路径或 ~/ 开头）</label>
+            <label htmlFor="pref-docs-dir">用户文档目录路径（支持绝对路径或 ~/ 开头）</label>
             <Input
               id="pref-docs-dir"
               value={prefs.docsDir}
               onChange={(e) => setPrefs({ ...prefs, docsDir: e.target.value })}
-              placeholder={`${app.boot.homeDir}/docs`}
+              placeholder={`${app.boot.homeDir}/docs/user`}
             />
           </div>
           <div style={{ fontSize: '12px', color: 'var(--zj-muted)' }}>

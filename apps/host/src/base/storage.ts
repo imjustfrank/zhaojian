@@ -67,6 +67,10 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX IF NOT EXISTS idx_documents_mtime ON documents(mtime_ms DESC);
   `,
+  `
+  ALTER TABLE documents ADD COLUMN owner TEXT NOT NULL DEFAULT 'user';
+  CREATE INDEX IF NOT EXISTS idx_documents_owner ON documents(owner);
+  `,
 ]
 
 const SKIP_SCAN_DIRS = new Set(['node_modules'])
@@ -74,6 +78,12 @@ const SAFE_PLUGIN_ID_RE = /^[a-zA-Z0-9._-]+$/
 
 function toPosixRelPath(raw: string): string {
   return raw.replaceAll('\\', '/').replace(/^\/+/, '')
+}
+
+function assertValidPluginId(pluginId: string): void {
+  if (!SAFE_PLUGIN_ID_RE.test(pluginId) || pluginId.includes('..')) {
+    throw new Error(`非法插件 ID: ${pluginId}`)
+  }
 }
 
 function extractTitleAndExcerpt(
@@ -102,27 +112,33 @@ function extractTitleAndExcerpt(
 
 export interface StorageOptions {
   dataDir: string
-  docsDir: string
+  userDocsDir: string
+  pluginDocsDir: string
   dbPath?: string | undefined
 }
 
 /**
  * Local-first hybrid storage service:
  * - Structured interaction data (moods, chat, signals, daily pages): SQLite is Single Source of Truth.
- * - Long-form Markdown documents: local `docsDir` files are Single Source of Truth; SQLite `documents`
- *   table stores lightweight metadata index synced on startup, in-app writes, and explicit refresh.
+ * - Long-form Markdown documents: cleanly separated into two namespaces:
+ *   1. `user/...` -> `userDocsDir` (default `~/.zhaojian/docs/user`, or user's existing MD folder in-place)
+ *   2. `plugins/<plugin-id>/...` -> `pluginDocsDir/<plugin-id>` (`~/.zhaojian/docs/plugins/<plugin-id>`)
+ *   SQLite `documents` table stores lightweight metadata index synced on startup, in-app writes, and explicit refresh.
  */
 export class StorageService extends Service {
   private readonly db: Database.Database
   readonly dataDir: string
-  private docsDir: string
+  readonly pluginDocsDir: string
+  private userDocsDir: string
 
   constructor(ctx: Context, options: StorageOptions) {
     super(ctx, 'storage')
     this.dataDir = path.resolve(options.dataDir)
-    this.docsDir = path.resolve(options.docsDir)
+    this.userDocsDir = path.resolve(options.userDocsDir)
+    this.pluginDocsDir = path.resolve(options.pluginDocsDir)
     fs.mkdirSync(this.dataDir, { recursive: true })
-    fs.mkdirSync(this.docsDir, { recursive: true })
+    fs.mkdirSync(this.userDocsDir, { recursive: true })
+    fs.mkdirSync(this.pluginDocsDir, { recursive: true })
 
     const dbPath = options.dbPath ?? path.join(this.dataDir, 'zhaojian.db')
     this.db = new Database(dbPath)
@@ -151,75 +167,118 @@ export class StorageService extends Service {
    * Allocate an isolated private data directory for a plugin under `<dataDir>/plugins/<pluginId>`.
    */
   getPluginDataDir(pluginId: string): string {
-    if (!SAFE_PLUGIN_ID_RE.test(pluginId) || pluginId.includes('..')) {
-      throw new Error(`非法插件 ID: ${pluginId}`)
-    }
+    assertValidPluginId(pluginId)
     const dir = path.join(this.dataDir, 'plugins', pluginId)
     fs.mkdirSync(dir, { recursive: true })
     return dir
   }
 
-  getDocsDir(): string {
-    return this.docsDir
+  getUserDocsDir(): string {
+    return this.userDocsDir
   }
 
-  setDocsDir(nextDir: string): DocumentSyncResult {
+  getPluginDocsDir(): string {
+    return this.pluginDocsDir
+  }
+
+  setUserDocsDir(nextDir: string): DocumentSyncResult {
     const resolved = path.resolve(nextDir)
     fs.mkdirSync(resolved, { recursive: true })
-    if (resolved !== this.docsDir) {
-      this.docsDir = resolved
-      this.db.prepare('DELETE FROM documents').run()
+    if (resolved !== this.userDocsDir) {
+      this.userDocsDir = resolved
+      this.db.prepare("DELETE FROM documents WHERE owner = 'user'").run()
     }
     return this.syncDocumentIndex()
   }
 
-  private resolveSafeDocPath(relPath: string): { normalizedRel: string; absPath: string } {
+  private resolveSafeDocPath(relPath: string): {
+    normalizedRel: string
+    owner: string
+    absPath: string
+  } {
     const normalizedRel = toPosixRelPath(relPath.trim())
     if (
       !normalizedRel ||
       normalizedRel.includes('\0') ||
-      normalizedRel.split('/').includes('..') ||
       !normalizedRel.toLowerCase().endsWith('.md')
     ) {
       throw new Error(`非法 Markdown 文档路径: ${relPath}`)
     }
-    const absPath = path.resolve(this.docsDir, normalizedRel)
-    const rootPrefix = this.docsDir.endsWith(path.sep) ? this.docsDir : `${this.docsDir}${path.sep}`
+
+    const segments = normalizedRel.split('/')
+    if (segments.some((s) => s === '' || s === '.' || s === '..')) {
+      throw new Error(`非法 Markdown 文档路径: ${relPath}`)
+    }
+
+    let owner: string
+    let baseDir: string
+    let innerRel: string
+
+    if (segments[0] === 'user' && segments.length >= 2) {
+      owner = 'user'
+      baseDir = this.userDocsDir
+      innerRel = segments.slice(1).join('/')
+    } else if (segments[0] === 'plugins' && segments.length >= 3) {
+      const pluginId = segments[1]
+      if (!pluginId) {
+        throw new Error(`非法 Markdown 文档路径: ${relPath}`)
+      }
+      assertValidPluginId(pluginId)
+      owner = pluginId
+      baseDir = path.join(this.pluginDocsDir, pluginId)
+      innerRel = segments.slice(2).join('/')
+    } else {
+      throw new Error(`文档路径必须位于 user/ 或 plugins/<plugin-id>/ 命名空间内: ${relPath}`)
+    }
+
+    const absPath = path.resolve(baseDir, innerRel)
+    const rootPrefix = baseDir.endsWith(path.sep) ? baseDir : `${baseDir}${path.sep}`
     if (!absPath.startsWith(rootPrefix)) {
       throw new Error(`拒绝访问文档目录之外的路径: ${relPath}`)
     }
-    return { normalizedRel, absPath }
+
+    return { normalizedRel, owner, absPath }
   }
 
   private upsertDocumentRow(meta: DocumentMeta): void {
     this.db
       .prepare(
-        `INSERT INTO documents (rel_path, title, mtime_ms, size_bytes, excerpt, indexed_at)
-         VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO documents (rel_path, owner, title, mtime_ms, size_bytes, excerpt, indexed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(rel_path) DO UPDATE SET
+           owner = excluded.owner,
            title = excluded.title,
            mtime_ms = excluded.mtime_ms,
            size_bytes = excluded.size_bytes,
            excerpt = excluded.excerpt,
            indexed_at = excluded.indexed_at`,
       )
-      .run(meta.relPath, meta.title, meta.mtimeMs, meta.sizeBytes, meta.excerpt, meta.indexedAt)
+      .run(
+        meta.relPath,
+        meta.owner,
+        meta.title,
+        meta.mtimeMs,
+        meta.sizeBytes,
+        meta.excerpt,
+        meta.indexedAt,
+      )
   }
 
   /**
-   * Incremental metadata scan over `docsDir` (no background watcher).
+   * Incremental metadata scan over `userDocsDir` (`user/...`) and `pluginDocsDir` (`plugins/<id>/...`).
    * Skips hidden directories (e.g. `.git`, `.obsidian`) and `node_modules`.
    */
   syncDocumentIndex(): DocumentSyncResult {
-    fs.mkdirSync(this.docsDir, { recursive: true })
+    fs.mkdirSync(this.userDocsDir, { recursive: true })
+    fs.mkdirSync(this.pluginDocsDir, { recursive: true })
 
     const existingRows = this.db
-      .prepare('SELECT rel_path, mtime_ms, size_bytes FROM documents')
-      .all() as Array<{ rel_path: string; mtime_ms: number; size_bytes: number }>
+      .prepare('SELECT rel_path, owner, mtime_ms, size_bytes FROM documents')
+      .all() as Array<{ rel_path: string; owner: string; mtime_ms: number; size_bytes: number }>
     const existingMap = new Map(
       existingRows.map((row) => [
         row.rel_path,
-        { mtimeMs: row.mtime_ms, sizeBytes: row.size_bytes },
+        { owner: row.owner, mtimeMs: row.mtime_ms, sizeBytes: row.size_bytes },
       ]),
     )
 
@@ -227,39 +286,58 @@ export class StorageService extends Service {
     let updated = 0
     const now = Date.now()
 
-    const walk = (dir: string): void => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (entry.name.startsWith('.') || SKIP_SCAN_DIRS.has(entry.name)) continue
-        const full = path.join(dir, entry.name)
-        if (entry.isDirectory()) {
-          walk(full)
-          continue
-        }
-        if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.md')) continue
+    const walkNamespace = (rootDir: string, prefix: string, owner: string): void => {
+      if (!fs.existsSync(rootDir)) return
+      const walk = (dir: string): void => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (entry.name.startsWith('.') || SKIP_SCAN_DIRS.has(entry.name)) continue
+          const full = path.join(dir, entry.name)
+          if (entry.isDirectory()) {
+            walk(full)
+            continue
+          }
+          if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.md')) continue
 
-        const relPath = toPosixRelPath(path.relative(this.docsDir, full))
-        seen.add(relPath)
-        const stat = fs.statSync(full)
-        const prev = existingMap.get(relPath)
-        if (prev && prev.mtimeMs === stat.mtimeMs && prev.sizeBytes === stat.size) {
-          continue
+          const innerRel = toPosixRelPath(path.relative(rootDir, full))
+          const relPath = `${prefix}/${innerRel}`
+          seen.add(relPath)
+          const stat = fs.statSync(full)
+          const prev = existingMap.get(relPath)
+          if (
+            prev &&
+            prev.owner === owner &&
+            prev.mtimeMs === stat.mtimeMs &&
+            prev.sizeBytes === stat.size
+          ) {
+            continue
+          }
+          const content = fs.readFileSync(full, 'utf8')
+          const { title, excerpt } = extractTitleAndExcerpt(relPath, content)
+          this.upsertDocumentRow({
+            relPath,
+            owner,
+            title,
+            mtimeMs: stat.mtimeMs,
+            sizeBytes: stat.size,
+            excerpt,
+            indexedAt: now,
+          })
+          updated += 1
         }
-        const content = fs.readFileSync(full, 'utf8')
-        const { title, excerpt } = extractTitleAndExcerpt(relPath, content)
-        this.upsertDocumentRow({
-          relPath,
-          title,
-          mtimeMs: stat.mtimeMs,
-          sizeBytes: stat.size,
-          excerpt,
-          indexedAt: now,
-        })
-        updated += 1
       }
+      walk(rootDir)
     }
 
     const tx = this.db.transaction(() => {
-      walk(this.docsDir)
+      walkNamespace(this.userDocsDir, 'user', 'user')
+
+      for (const entry of fs.readdirSync(this.pluginDocsDir, { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+        if (!SAFE_PLUGIN_ID_RE.test(entry.name) || entry.name.includes('..')) continue
+        const pluginId = entry.name
+        walkNamespace(path.join(this.pluginDocsDir, pluginId), `plugins/${pluginId}`, pluginId)
+      }
+
       let removed = 0
       const deleteStmt = this.db.prepare('DELETE FROM documents WHERE rel_path = ?')
       for (const relPath of existingMap.keys()) {
@@ -273,19 +351,26 @@ export class StorageService extends Service {
 
     const removed = tx()
     return {
-      docsDir: this.docsDir,
+      userDocsDir: this.userDocsDir,
+      pluginDocsDir: this.pluginDocsDir,
       total: seen.size,
       updated,
       removed,
     }
   }
 
-  listDocuments(): DocumentMeta[] {
-    const rows = this.db
-      .prepare('SELECT * FROM documents ORDER BY mtime_ms DESC, rel_path ASC')
-      .all() as Array<Record<string, unknown>>
+  listDocuments(owner?: string): DocumentMeta[] {
+    const rows = (
+      owner
+        ? this.db
+            .prepare('SELECT * FROM documents WHERE owner = ? ORDER BY mtime_ms DESC, rel_path ASC')
+            .all(owner)
+        : this.db.prepare('SELECT * FROM documents ORDER BY mtime_ms DESC, rel_path ASC').all()
+    ) as Array<Record<string, unknown>>
+
     return rows.map((row) => ({
       relPath: String(row.rel_path),
+      owner: String(row.owner ?? 'user'),
       title: String(row.title),
       mtimeMs: Number(row.mtime_ms),
       sizeBytes: Number(row.size_bytes),
@@ -295,7 +380,7 @@ export class StorageService extends Service {
   }
 
   readDocument(relPath: string): DocumentRecord {
-    const { normalizedRel, absPath } = this.resolveSafeDocPath(relPath)
+    const { normalizedRel, owner, absPath } = this.resolveSafeDocPath(relPath)
     if (!fs.existsSync(absPath)) {
       this.db.prepare('DELETE FROM documents WHERE rel_path = ?').run(normalizedRel)
       throw new Error(`未找到 Markdown 文档: ${normalizedRel}`)
@@ -305,6 +390,7 @@ export class StorageService extends Service {
     const { title, excerpt } = extractTitleAndExcerpt(normalizedRel, content)
     const meta: DocumentMeta = {
       relPath: normalizedRel,
+      owner,
       title,
       mtimeMs: stat.mtimeMs,
       sizeBytes: stat.size,
@@ -316,13 +402,14 @@ export class StorageService extends Service {
   }
 
   writeDocument(relPath: string, content: string): DocumentRecord {
-    const { normalizedRel, absPath } = this.resolveSafeDocPath(relPath)
+    const { normalizedRel, owner, absPath } = this.resolveSafeDocPath(relPath)
     fs.mkdirSync(path.dirname(absPath), { recursive: true })
     fs.writeFileSync(absPath, content, 'utf8')
     const stat = fs.statSync(absPath)
     const { title, excerpt } = extractTitleAndExcerpt(normalizedRel, content)
     const meta: DocumentMeta = {
       relPath: normalizedRel,
+      owner,
       title,
       mtimeMs: stat.mtimeMs,
       sizeBytes: stat.size,
@@ -342,6 +429,27 @@ export class StorageService extends Service {
     }
     const res = this.db.prepare('DELETE FROM documents WHERE rel_path = ?').run(normalizedRel)
     return existed || res.changes > 0
+  }
+
+  /** Plugin-scoped Markdown helpers (strictly isolated to `plugins/<pluginId>/`). */
+  listPluginDocuments(pluginId: string): DocumentMeta[] {
+    assertValidPluginId(pluginId)
+    return this.listDocuments(pluginId)
+  }
+
+  readPluginDocument(pluginId: string, relPath: string): DocumentRecord {
+    assertValidPluginId(pluginId)
+    return this.readDocument(`plugins/${pluginId}/${toPosixRelPath(relPath)}`)
+  }
+
+  writePluginDocument(pluginId: string, relPath: string, content: string): DocumentRecord {
+    assertValidPluginId(pluginId)
+    return this.writeDocument(`plugins/${pluginId}/${toPosixRelPath(relPath)}`, content)
+  }
+
+  deletePluginDocument(pluginId: string, relPath: string): boolean {
+    assertValidPluginId(pluginId)
+    return this.deleteDocument(`plugins/${pluginId}/${toPosixRelPath(relPath)}`)
   }
 
   insertSignal(signal: LifeSignal): void {
@@ -464,6 +572,11 @@ export class StorageService extends Service {
       skipped: Number(row.skipped) === 1,
       createdAt: Number(row.created_at),
     }))
+  }
+
+  deleteChatMessage(id: string): boolean {
+    const res = this.db.prepare('DELETE FROM chat_messages WHERE id = ?').run(id)
+    return res.changes > 0
   }
 
   saveDailyPage(page: DailyPage): void {

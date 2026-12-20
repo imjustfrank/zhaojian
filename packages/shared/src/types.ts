@@ -98,6 +98,7 @@ export interface UserPreferences {
 
 export interface DocumentMeta {
   relPath: string
+  owner: string
   title: string
   mtimeMs: number
   sizeBytes: number
@@ -110,7 +111,8 @@ export interface DocumentRecord extends DocumentMeta {
 }
 
 export interface DocumentSyncResult {
-  docsDir: string
+  userDocsDir: string
+  pluginDocsDir: string
   total: number
   updated: number
   removed: number
