@@ -1,13 +1,13 @@
 # 照见（zhaojian）任务看板
 
-> 熔断红线：同一报错连续失败 **3 次** 或单卡超过 **8 轮**，立即停机将卡片移入 `Blocked` 并记录报错指纹交给人处理。
+> 设计思路与本阶段全貌见 [kanban/PLAN.md](./PLAN.md)；熔断红线：同一报错连续失败 **3 次** 或单卡超过 **8 轮**，立即停机将卡片移入 `Blocked` 并记录报错指纹交给人处理。
 
 ## Todo
-- **`CARD-07` `plugins/` 统一 TSX 转译链路与 `PLATFORM_MODULES` `importmap` 桥接** `[tier: high | route: single | scope: apps/client,apps/host,plugins/demo.echo,tsconfig.json,package.json | depends: CARD-06]`：在 `apps/client/index.html` 与构建链路落地 `PLATFORM_MODULES` 的 `<script type="importmap">` 共享单例桥接；支持直接在 `plugins/<id>/` 下用 `.ts`/`.tsx` 开发双端插件（纳入严格 `tsc` 与 `scripts/arch_lint.mjs` 静态守卫检查）并输出标准 ESM，将 `plugins/demo.echo/` 升级为标准 TS/TSX 参考样板完成双端热启停验证。
-- **`CARD-08` M1.2 前置声明式资产与默认主题插件（`theme.serene-light`）** `[tier: medium | route: parallel | scope: plugins/theme.serene-light,plugins/skill.mind-ask/assets,plugins/wisdom.buddhism/assets | depends: CARD-07]`：定稿初识阶段 20~30 题 `questions.yaml` 题库与佛学智慧三档浓度（`gentle` / `insight` / `zen`）Prompt 模板；在 `plugins/theme.serene-light/` 落地温润静雅默认主题插件并补充双端挂载/卸载单测。
-- **`CARD-09` 心情采集与留白日历插件（`capture.mood-picker`）** `[tier: medium | route: parallel | scope: plugins/capture.mood-picker | depends: CARD-07]`：在 `plugins/capture.mood-picker/` 实现 5 档表情心情一键点选、标签/备注、单条删除与纯 CSS Grid 留白心情日历（注册首页卡片与 `/mood` 路由）；接入 `ctx.storage`（SQLite → 月度 Markdown 单向幂等导出）与瀑布流上下文钩子，补充增删幂等与热卸载零残留单测。
-- **`CARD-10` 随心记流式对话与随心问状态机插件（`capture.mind-chat` & `skill.mind-ask`）** `[tier: medium | route: single | scope: plugins/capture.mind-chat,plugins/skill.mind-ask | depends: CARD-08,CARD-09]`：在 `plugins/capture.mind-chat/` 实现 Stream RPC 流式对话界面（支持自由倾诉、快捷回复、跳过/结束与单条删除）；在 `plugins/skill.mind-ask/` 实现确定性 TS 提问状态机（硬控每日上限 5 问、跳过不重复、低落先关怀，声明 `optional: ['mood']` 验证关闭心情插件时无报错自动降级）。
-- **`CARD-11` 佛学智慧映照与《今日一页》瀑布流汇总插件（`wisdom.buddhism` & `core.daily-page`）** `[tier: medium | route: single | scope: plugins/wisdom.buddhism,plugins/core.daily-page | depends: CARD-08,CARD-09,CARD-10]`：在 `plugins/wisdom.buddhism/` 通过 `ctx.waterfall`（`daily_page:assemble`）挂载三档浓度智慧映照；在 `plugins/core.daily-page/` 实现《今日一页》按需生成、缓存、手动重生成与按日回看（覆盖全天留白与仅点心情稀疏态，单向导出 `daily/YYYY-MM-DD.md`），完成 M1.2 全链路与弱依赖降级集成验收。
+- **`CARD-07` 打通插件开发底子并升级样板插件（`demo.echo`）** `[tier: high | route: single | scope: apps/client,apps/host,plugins/demo.echo,tsconfig.json,package.json | depends: CARD-06]`：让 `plugins/` 里的插件可以直接用 TS/React 写界面、与主程序共用同一份界面框架不打架（通过 `importmap` 与 `PLATFORM_MODULES`），并纳入类型与架构检查；把 `plugins/demo.echo/` 升级为标准参考样板，验证装卸零残留。验收：`npm run build && make check`。
+- **`CARD-08` 准备初识题库、三档映照文案与默认浅色主题（`theme.serene-light`）** `[tier: medium | route: parallel | scope: plugins/theme.serene-light,plugins/skill.mind-ask/assets,plugins/wisdom.buddhism/assets | depends: CARD-07]`：定稿 20~30 道初次见面轻问题（`questions.yaml`）和三档口味佛学映照文案（柔和白话 / 点睛映照 / 深入禅观）；做出温润浅色默认主题插件并补齐加载/卸载测试。验收：`npm run build && make check`。
+- **`CARD-09` 一键记心情与留白心情日历（`capture.mood-picker`）** `[tier: medium | route: parallel | scope: plugins/capture.mood-picker | depends: CARD-07]`：做出 5 档表情一键选心情（可选标签、备注、单条删除）和留白心情月历（首页卡片 + `/mood` 页面）；数据写入本地数据库并按月自动导出 Markdown 笔记，供聊天和今日一页读取，补齐增删与卸载零残留测试。验收：`npm run build && make check`。
+- **`CARD-10` 随心记聊天界面与“每日最多 5 问”对话规则（`capture.mind-chat` & `skill.mind-ask`）** `[tier: medium | route: single | scope: plugins/capture.mind-chat,plugins/skill.mind-ask | depends: CARD-08,CARD-09]`：做出流畅打字机效果的聊天界面（支持自由倾诉、点快捷选项、跳过/结束、单条删除）；用明确程序规则管住提问节奏（每天最多 5 问、跳过不重复、郁闷先关心）；同时验证关闭“心情”插件后照常运行不报错。验收：`npm run build && make check`。
+- **`CARD-11` 佛学智慧映照与《今日一页》自动回顾（`wisdom.buddhism` & `core.daily-page`）** `[tier: medium | route: single | scope: plugins/wisdom.buddhism,plugins/core.daily-page | depends: CARD-08,CARD-09,CARD-10]`：接上三档佛学视角映照，做出《今日一页》按需生成、缓存、手动重生成与按日回看（一整天空白或只点一次心情也能温柔产出简版，并导出 `daily/YYYY-MM-DD.md`），完成 M1.2 全流程与模块热关闭验收。验收：`npm run build && make check`。
 
 ## In Progress
 - *(空；`CARD-06` 已完成，下一阶段认领 `CARD-07` 及后续 M1.2 卡片)*

@@ -13,7 +13,7 @@
 | `apps/client/` | 前端 Web 宿主：Client Cordis + `base/` + `loader/` + `system/` 系统面板 + `shell/` | 零硬编码业务，纯由 `ui-slots` 渲染 |
 | `plugins/` | 统一插件目录（官方业务插件、`demo.echo` 样板与新增扩展插件，双端同构） | 严禁插件间直接跨目录 `import` |
 | `scripts/arch_lint.mjs` & `Makefile` | 照见专属 AST 架构守卫 + 统一 `rail` 薄入口（`make check` / `make review`） | 架构红线已下沉为 0-Token 静态守卫 |
-| `kanban/BOARD.md` | 任务状态墙（Todo / In Progress / Blocked / Done） | 认领与交付卡片同步更新 |
+| `kanban/PLAN.md` & `kanban/BOARD.md` | 当前阶段设计计划（覆盖更新）与任务看板（Todo / In Progress / Blocked / Done） | 开工前先看计划，交付同步更新 |
 
 ## 2. 安全与协作红线（[SAFETY-LOCK] 消融测试不可删除）
 - **严禁私自删改既有测试断言或加 `.skip`/`.only`**：只能新增测试，修改旧测试须人工授权（由 `rail check` 内置测试防篡改守卫强制拦截）。
