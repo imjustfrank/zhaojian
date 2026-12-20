@@ -19,9 +19,8 @@
     "format:check": "biome format .",
     "format": "biome format --write .",
     "arch:lint": "node scripts/arch_lint.mjs",
-    "guard:tests": "node scripts/guard_tests.mjs",
     "test": "vitest run",
-    "gate": "bash scripts/gate_check.sh"
+    "gate": "rail check"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
