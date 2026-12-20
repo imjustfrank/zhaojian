@@ -10,6 +10,7 @@ export interface ClientPluginHost {
   ctx: Context
   slots: SlotsRegistry
   connection: ClientConnection
+  store: ClientStore
   boot: BootPayload
 }
 
@@ -36,7 +37,7 @@ export class ClientPluginLoader implements ClientAppHandle {
     exposePlatformModules()
   }
 
-  mountSystemPlugin(id: string, apply: (host: ClientPluginHost) => void): void {
+  mountSystemPlugin(id: string, apply: (host: ClientPluginHost) => void): Fiber {
     const fiber = this.ctx.registry.plugin({
       name: id,
       apply: (pluginCtx) => {
@@ -44,11 +45,13 @@ export class ClientPluginLoader implements ClientAppHandle {
           ctx: pluginCtx,
           slots: this.slots,
           connection: this.connection,
+          store: this.store,
           boot: this.boot,
         })
       },
     })
     this.fibers.set(id, fiber)
+    return fiber
   }
 
   async mountExternalPlugin(info: PluginRuntimeInfo): Promise<void> {
@@ -69,6 +72,7 @@ export class ClientPluginLoader implements ClientAppHandle {
             ctx: pluginCtx,
             slots: this.slots,
             connection: this.connection,
+            store: this.store,
             boot: this.boot,
           })
         },

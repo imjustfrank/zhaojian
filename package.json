@@ -12,7 +12,7 @@
   ],
   "scripts": {
     "dev": "npm run dev --workspace=@zhaojian/host & npm run dev --workspace=@zhaojian/client",
-    "build": "npm run build --workspace=@zhaojian/client && npm run build --workspace=@zhaojian/host",
+    "build": "npm run build --workspace=@zhaojian/client && npm run build --workspace=@zhaojian/host && tsc --noEmit",
     "start": "node --import tsx apps/host/src/cli.ts",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit",
     "lint": "biome lint .",

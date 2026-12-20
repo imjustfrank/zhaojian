@@ -5,7 +5,7 @@
   "zhaojian": {
     "id": "demo.echo",
     "title": "回声卡片（DIY 样板）",
-    "description": "用于验证双端 Cordis v4 外部插件扫描、热启停与 LIFO 零残留卸载的最小样板插件。",
+    "description": "用于验证双端 Cordis v4 外部插件扫描、TS/TSX 单例共享、热启停与 LIFO 零残留卸载的标准参考样板。",
     "category": "diy",
     "privacyLevel": "USER_CONFIGURED",
     "permissions": [
@@ -17,8 +17,8 @@
         "connection"
       ]
     },
-    "server": "./server/index.js",
-    "client": "./client/index.js",
+    "server": "./server/index.ts",
+    "client": "./client/index.tsx",
     "defaultConfig": {
       "greeting": "此刻念起，即得照见。"
     }

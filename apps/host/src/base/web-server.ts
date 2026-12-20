@@ -4,6 +4,11 @@ import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import type { BootPayload, RpcResult } from '@zhaojian/shared/types'
 import type { Context } from 'cordis'
+import {
+  getPlatformShimByPathname,
+  injectImportMapIfMissing,
+  resolveAndCompilePluginClientAsset,
+} from './platform-bridge.ts'
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -42,12 +47,13 @@ async function readJsonBody(req: http.IncomingMessage): Promise<unknown> {
 }
 
 function injectBootPayload(html: string, payload: BootPayload): string {
+  const withImportMap = injectImportMapIfMissing(html)
   const safeJson = JSON.stringify(payload).replace(/</g, '\\u003c')
   const bootTag = `<script>window.__ZJ_BOOT__ = ${safeJson};</script>`
-  if (html.includes('</head>')) {
-    return html.replace('</head>', `  ${bootTag}\n</head>`)
+  if (withImportMap.includes('</head>')) {
+    return withImportMap.replace('</head>', `  ${bootTag}\n</head>`)
   }
-  return `${bootTag}\n${html}`
+  return `${bootTag}\n${withImportMap}`
 }
 
 export interface WebServerOptions {
@@ -160,6 +166,18 @@ export async function startWebServer(
       return
     }
 
+    if (pathname.startsWith('/static/platform/') && req.method === 'GET') {
+      const shim = await getPlatformShimByPathname(pathname)
+      if (!shim) {
+        res.writeHead(404)
+        res.end('Platform Module Not Found')
+        return
+      }
+      res.writeHead(200, { 'Content-Type': MIME_TYPES['.js'] })
+      res.end(shim)
+      return
+    }
+
     if (pathname.startsWith('/static/plugins/')) {
       const rest = pathname.slice('/static/plugins/'.length)
       const slashIdx = rest.indexOf('/')
@@ -176,15 +194,25 @@ export async function startWebServer(
         res.end('Plugin Not Found')
         return
       }
-      const resolved = path.resolve(pluginDir, relAsset)
-      if (!resolved.startsWith(path.resolve(pluginDir)) || !fs.existsSync(resolved)) {
-        res.writeHead(404)
-        res.end('Asset Not Found')
-        return
+      try {
+        const asset = await resolveAndCompilePluginClientAsset(pluginDir, relAsset)
+        if (!asset) {
+          res.writeHead(404)
+          res.end('Asset Not Found')
+          return
+        }
+        if (asset.kind === 'code') {
+          res.writeHead(200, { 'Content-Type': MIME_TYPES['.js'] })
+          res.end(asset.code)
+          return
+        }
+        const ext = path.extname(asset.filePath)
+        res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream' })
+        fs.createReadStream(asset.filePath).pipe(res)
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
+        res.end(err instanceof Error ? err.message : String(err))
       }
-      const ext = path.extname(resolved)
-      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream' })
-      fs.createReadStream(resolved).pipe(res)
       return
     }
 

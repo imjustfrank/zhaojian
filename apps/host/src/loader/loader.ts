@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { PluginManifestSchema } from '@zhaojian/shared/schemas'
 import type { PluginFiberStatus, PluginManifest, PluginRuntimeInfo } from '@zhaojian/shared/types'
 import { type Context, type Fiber, Service } from 'cordis'
+import { normalizePluginClientUrlPath, resolvePluginServerEntry } from '../base/platform-bridge.ts'
 import { readPatchFile, resolvePluginPatches, upsertPatchById } from './patch.ts'
 
 export interface BackendPluginModule {
@@ -144,8 +145,8 @@ export class PluginManagerService extends Service {
     if (discovered.serverModule) return discovered.serverModule
     const rel = discovered.manifest.server
     if (!rel) return null
-    const absPath = path.resolve(discovered.rootDir, rel)
-    if (!fs.existsSync(absPath)) {
+    const absPath = resolvePluginServerEntry(discovered.rootDir, rel)
+    if (!absPath) {
       throw new Error(`插件后端入口不存在: ${rel}`)
     }
     const url = `${pathToFileURL(absPath).href}?t=${Date.now()}`
@@ -232,7 +233,7 @@ export class PluginManagerService extends Service {
 
   private toRuntimeInfo(rec: ManagedPluginRecord): PluginRuntimeInfo {
     const { manifest, source } = rec.discovered
-    const clientRel = manifest.client?.replace(/^\.\//, '')
+    const clientRel = manifest.client ? normalizePluginClientUrlPath(manifest.client) : undefined
     return {
       id: manifest.id,
       title: manifest.title,

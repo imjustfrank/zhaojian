@@ -1,10 +1,19 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
     "noEmit": true,
     "allowJs": true
   },
-  "include": ["vitest.config.ts", "tests/**/*.ts", "apps/host/src/cordis.d.ts"]
+  "include": [
+    "vitest.config.ts",
+    "tests/**/*.ts",
+    "tests/**/*.tsx",
+    "apps/host/src/cordis.d.ts",
+    "plugins/**/*.ts",
+    "plugins/**/*.tsx"
+  ]
 }

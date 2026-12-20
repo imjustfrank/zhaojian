@@ -3,6 +3,21 @@ import * as UIPrimitives from '@zhaojian/ui-primitives'
 import * as UISlots from '@zhaojian/ui-slots'
 import * as Cordis from 'cordis'
 import * as React from 'react'
+import * as ReactDOM from 'react-dom'
+import * as ReactDOMClient from 'react-dom/client'
+import * as ReactJsxDevRuntime from 'react/jsx-dev-runtime'
+import * as ReactJsxRuntime from 'react/jsx-runtime'
+
+export const PLATFORM_MODULES: Readonly<Record<string, unknown>> = {
+  react: React,
+  'react-dom': ReactDOM,
+  'react-dom/client': ReactDOMClient,
+  'react/jsx-runtime': ReactJsxRuntime,
+  'react/jsx-dev-runtime': ReactJsxDevRuntime,
+  cordis: Cordis,
+  '@zhaojian/ui-slots': UISlots,
+  '@zhaojian/ui-primitives': UIPrimitives,
+}
 
 declare global {
   interface Window {
@@ -13,12 +28,11 @@ declare global {
 
 export function exposePlatformModules(): void {
   if (typeof window === 'undefined') return
-  window.__ZJ_PLATFORM__ = {
-    react: React,
-    cordis: Cordis,
-    '@zhaojian/ui-slots': UISlots,
-    '@zhaojian/ui-primitives': UIPrimitives,
-  }
+  window.__ZJ_PLATFORM__ = { ...PLATFORM_MODULES }
+}
+
+if (typeof window !== 'undefined') {
+  exposePlatformModules()
 }
 
 export async function resolveBootPayload(): Promise<BootPayload> {
