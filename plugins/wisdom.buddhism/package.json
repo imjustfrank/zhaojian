@@ -1,0 +1,26 @@
+{
+  "name": "@zhaojian-builtin/wisdom-buddhism",
+  "version": "0.1.0",
+  "type": "module",
+  "zhaojian": {
+    "id": "wisdom.buddhism",
+    "title": "佛学智慧映照",
+    "description": "外置三档浓度提示词模板（柔和白话 / 点睛映照 / 深入禅观），为《今日一页》提供温和不说教的心法映照。",
+    "category": "wisdom",
+    "privacyLevel": "USER_CONFIGURED",
+    "permissions": [
+      "ai:chat",
+      "rpc:register"
+    ],
+    "inject": {
+      "required": [
+        "ai",
+        "connection"
+      ]
+    },
+    "server": "./server/index.ts",
+    "defaultConfig": {
+      "density": "insight"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "@zhaojian-builtin/core-daily-page",
+  "version": "0.1.0",
+  "type": "module",
+  "zhaojian": {
+    "id": "core.daily-page",
+    "title": "今日一页",
+    "description": "按需生成、缓存、手动重生成与按日回看《今日一页》，温柔覆盖全天留白与稀疏态，并归档至 docs/plugins/core.daily-page/。",
+    "category": "core",
+    "privacyLevel": "USER_CONFIGURED",
+    "permissions": [
+      "signals:read",
+      "ai:chat",
+      "rpc:register",
+      "ui:home-widget",
+      "ui:route"
+    ],
+    "inject": {
+      "required": [
+        "storage",
+        "ai",
+        "connection"
+      ]
+    },
+    "server": "./server/index.ts",
+    "client": "./client/index.tsx"
+  }
+}

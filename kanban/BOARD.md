@@ -3,16 +3,18 @@
 > 设计思路与本阶段全貌见 [kanban/PLAN.md](./PLAN.md)；熔断红线：同一报错连续失败 **3 次** 或单卡超过 **8 轮**，立即停机将卡片移入 `Blocked` 并记录报错指纹交给人处理。
 
 ## Todo
-- **`CARD-10` 随心记聊天界面与“每日最多 5 问”对话规则（`capture.mind-chat` & `skill.mind-ask`）** `[tier: medium | route: single | scope: plugins/capture.mind-chat,plugins/skill.mind-ask | depends: CARD-08,CARD-09]`：做出流畅打字机效果的聊天界面（支持自由倾诉、点快捷选项、跳过/结束、单条删除）；用明确程序规则管住提问节奏（每天最多 5 问、跳过不重复、郁闷先关心）；同时验证关闭“心情”插件后照常运行不报错。验收：`npm run build && make check`。
-- **`CARD-11` 佛学智慧映照与《今日一页》自动回顾（`wisdom.buddhism` & `core.daily-page`）** `[tier: medium | route: single | scope: plugins/wisdom.buddhism,plugins/core.daily-page | depends: CARD-08,CARD-09,CARD-10]`：接上三档佛学视角映照，做出《今日一页》按需生成、缓存、手动重生成与按日回看（一整天空白或只点一次心情也能温柔产出简版，并导出 `daily/YYYY-MM-DD.md`），完成 M1.2 全流程与模块热关闭验收。验收：`npm run build && make check`。
+- *(全部卡片已完成，等待下一里程碑规划)*
 
 ## In Progress
-- *(空；`CARD-07` ~ `CARD-09` 已完成，下一阶段认领 `CARD-10` 与 `CARD-11`)*
+- *(空；M1.2 全部核心插件与架构收敛已完成)*
 
 ## Blocked
 - *(暂无卡点)*
 
 ## Done
+- **`CARD-11` 佛学智慧映照与《今日一页》自动回顾（`wisdom.buddhism` & `core.daily-page`）**：落地三档佛学映照插件（`gentle` / `insight` / `zen` 外置模板 + 无模型本地降级）与双端《今日一页》插件（按需生成、缓存、手动重生成、按日回看、全天留白与稀疏态温柔降级，按 `CARD-16` 规范归档至 `docs/plugins/core.daily-page/YYYY-MM-DD.md`），热关闭智慧/心情插件无报错降级。
+- **`CARD-10` 随心记聊天界面与“每日最多 5 问”对话规则（`capture.mind-chat` & `skill.mind-ask`）**：落地 `skill.mind-ask` 确定性状态机（每日上限 0~5 问、跳过不重复、郁闷先关心、结束态不追问、弱依赖心情插件优雅降级）与 `capture.mind-chat` 双端流式聊天插件（打字机流式回应、快捷回复、跳过/结束、单条删除与首页卡片）。
+- **`CARD-16` `docs/` 命名空间收敛（`user/` + `plugins/<plugin-id>/`）与 AI 记忆分层文档定稿**：确立 `docs/user/`（用户自有/外部目录原地映射，零侵入不拷贝）与 `docs/plugins/<plugin-id>/` 两分隔离结构，SQLite `documents` 新增 `owner` 字段与按 `owner` 过滤，底座提供插件专属安全文档 API，并同步定稿 `docs/tech_design.md` 中的 AI 记忆与成长对比闭环（10 组 27 条全绿）。
 - **`CARD-15` 插件中心零抖动 UI 与双端热启停单行道串行锁**：删除顶部成功提示横幅根治卡片上下跳动，启用整页单锁 + 同步闸门与固定按钮宽度，并在 `PluginManagerService` 与 `ClientPluginLoader` 各加 1 条全局单行道，补齐双端并发压测，`npm run build && make check`（10 组 27 条）全绿。
 - **`CARD-14` 回归测试补齐与架构文档同步**：同步更新全部旧 `vaultDir` / `mood(s)/*.md` 测试断言，新增 `tests/card-12-hybrid-storage.test.ts` 验证目录三分、原地索引、外部修改直读、路径穿越拦截与切换 `docsDir` 重扫，并同步更新 `docs/`。
 - **`CARD-13` 清理心情插件 MD 双写并补齐设置页文档目录配置**：移除 `capture.mood-picker` 中 `exportMonthMoodsMarkdown` 双写逻辑；在设置页新增「文档目录（Markdown 真相源）」配置与「刷新文档索引」按钮，更新配置路径文案。
