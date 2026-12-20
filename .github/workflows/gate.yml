@@ -24,10 +24,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run deterministic quality gates
+      - name: Install ai-engineering-rail (pinned)
+        env:
+          RAIL_REF: d2bd67c66dc95545f5907ff6a439c4045d9533bb
         run: |
-          npx biome lint .
-          npx biome format --indent-style=space --indent-width=2 --line-width=100 --javascript-formatter-quote-style=single --javascript-formatter-semicolons=as-needed --javascript-formatter-trailing-commas=all .
-          npm run typecheck
-          node scripts/arch_lint.mjs
-          npm test
+          RAIL_DIR="${RUNNER_TEMP}/ai-engineering-rail"
+          git init "$RAIL_DIR"
+          git -C "$RAIL_DIR" remote add origin https://github.com/imjustfrank/ai-engineering-rail.git
+          git -C "$RAIL_DIR" fetch --depth 1 origin "$RAIL_REF"
+          git -C "$RAIL_DIR" checkout FETCH_HEAD
+          chmod +x "$RAIL_DIR/bin/rail"
+          echo "$RAIL_DIR/bin" >> "$GITHUB_PATH"
+
+      - name: Build application
+        run: npm run build
+
+      - name: Run deterministic quality gates (rail check)
+        run: rail check
