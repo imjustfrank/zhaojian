@@ -1,0 +1,26 @@
+{
+  "name": "@zhaojian-plugin/capture-mood-picker",
+  "version": "0.1.0",
+  "type": "module",
+  "zhaojian": {
+    "id": "capture.mood-picker",
+    "title": "心情点选",
+    "description": "5 档表情一键记心情（可选标签与一句备注），支持纯留白月历回顾与按月单向导出本地 Markdown 笔记。",
+    "category": "capture",
+    "privacyLevel": "LOCAL_ONLY",
+    "permissions": [
+      "storage:mood",
+      "rpc:register",
+      "ui:home-widget",
+      "ui:route"
+    ],
+    "inject": {
+      "required": [
+        "storage",
+        "connection"
+      ]
+    },
+    "server": "./server/index.ts",
+    "client": "./client/index.tsx"
+  }
+}

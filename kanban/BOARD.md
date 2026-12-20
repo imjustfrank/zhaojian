@@ -3,18 +3,18 @@
 > 设计思路与本阶段全貌见 [kanban/PLAN.md](./PLAN.md)；熔断红线：同一报错连续失败 **3 次** 或单卡超过 **8 轮**，立即停机将卡片移入 `Blocked` 并记录报错指纹交给人处理。
 
 ## Todo
-- **`CARD-08` 准备初识题库、三档映照文案与默认浅色主题（`theme.serene-light`）** `[tier: medium | route: parallel | scope: plugins/theme.serene-light,plugins/skill.mind-ask/assets,plugins/wisdom.buddhism/assets | depends: CARD-07]`：定稿 20~30 道初次见面轻问题（`questions.yaml`）和三档口味佛学映照文案（柔和白话 / 点睛映照 / 深入禅观）；做出温润浅色默认主题插件并补齐加载/卸载测试。验收：`npm run build && make check`。
-- **`CARD-09` 一键记心情与留白心情日历（`capture.mood-picker`）** `[tier: medium | route: parallel | scope: plugins/capture.mood-picker | depends: CARD-07]`：做出 5 档表情一键选心情（可选标签、备注、单条删除）和留白心情月历（首页卡片 + `/mood` 页面）；数据写入本地数据库并按月自动导出 Markdown 笔记，供聊天和今日一页读取，补齐增删与卸载零残留测试。验收：`npm run build && make check`。
 - **`CARD-10` 随心记聊天界面与“每日最多 5 问”对话规则（`capture.mind-chat` & `skill.mind-ask`）** `[tier: medium | route: single | scope: plugins/capture.mind-chat,plugins/skill.mind-ask | depends: CARD-08,CARD-09]`：做出流畅打字机效果的聊天界面（支持自由倾诉、点快捷选项、跳过/结束、单条删除）；用明确程序规则管住提问节奏（每天最多 5 问、跳过不重复、郁闷先关心）；同时验证关闭“心情”插件后照常运行不报错。验收：`npm run build && make check`。
 - **`CARD-11` 佛学智慧映照与《今日一页》自动回顾（`wisdom.buddhism` & `core.daily-page`）** `[tier: medium | route: single | scope: plugins/wisdom.buddhism,plugins/core.daily-page | depends: CARD-08,CARD-09,CARD-10]`：接上三档佛学视角映照，做出《今日一页》按需生成、缓存、手动重生成与按日回看（一整天空白或只点一次心情也能温柔产出简版，并导出 `daily/YYYY-MM-DD.md`），完成 M1.2 全流程与模块热关闭验收。验收：`npm run build && make check`。
 
 ## In Progress
-- *(空；`CARD-07` 已完成，下一阶段并行认领 `CARD-08` 与 `CARD-09`)*
+- *(空；`CARD-07` ~ `CARD-09` 已完成，下一阶段认领 `CARD-10` 与 `CARD-11`)*
 
 ## Blocked
 - *(暂无卡点)*
 
 ## Done
+- **`CARD-09` 一键记心情与留白心情日历（`capture.mood-picker`）**：落地双端心情插件（5 档表情一键点选、可选标签/备注、单条删除、`home.widgets` 卡片与 `/mood` 留白月历）、SQLite → `mood/YYYY-MM.md` 单向幂等导出与 `mood.todaySummary` 上下文接口，补齐 2 项集成测试，卸载零残留。
+- **`CARD-08` 准备初识题库、三档映照文案与默认浅色主题（`theme.serene-light`）**：定稿 24 道初识轻问题（`questions.yaml`）与三档佛学映照模板（`gentle`/`insight`/`zen`），落地 `theme.serene-light` 双端浅色主题插件与 3 项集成测试，卸载后 CSS 变量零残留。
 - **`CARD-07` 打通插件开发底子并升级样板插件（`demo.echo`）**：落地 `PLATFORM_MODULES` `<script type="importmap">` + `/static/platform/*.js` 单例桥接与 `.ts`/`.tsx` 内存 `esbuild` 转译管线，将 `plugins/demo.echo/` 升级为 TS/TSX 参考样板并补齐 3 项集成测试，`npm run build && make check`（16/16）全绿。
 - **`CARD-06` 目录架构对称重构与样板插件统一归并 `plugins/`**：后端 `kernel/` 重命名为 `loader/`（保持 `base/storage.ts` 不动）；前端 `runtime/` 解耦拆分为零逆向依赖的 `base/`（`connection.ts` / `store.ts` / `platform.ts` / `context.ts`）与 `loader/`（`loader.ts`），`builtin/` 重命名为 `system/`；移除顶层 `examples/` 并将样板插件迁入 `plugins/demo.echo/`，`npm run build` + `make check` 全绿。
 - **`RAIL-01` 移除本地冗余护栏与配置，切换统一 `rail` 薄 `Makefile` 与 CI**：已清理本地冗余门禁/熔断/钩子脚本与本地 `biome.json`，接入统一薄 `Makefile`、`rail init` 软链托管与等价 CI 流程，精简 `tests/guardrails.test.ts` 仅保留 `arch_lint` 测试。
