@@ -1,0 +1,27 @@
+{
+  "name": "@zhaojian-builtin/skill-mind-ask",
+  "version": "0.1.0",
+  "type": "module",
+  "zhaojian": {
+    "id": "skill.mind-ask",
+    "title": "随心问",
+    "description": "确定性初识轻提问状态机：每日最多 5 问、跳过不重复、郁闷先关心、弱依赖心情插件可优雅降级。",
+    "category": "skill",
+    "privacyLevel": "USER_CONFIGURED",
+    "permissions": [
+      "signals:read",
+      "rpc:register"
+    ],
+    "inject": {
+      "required": [
+        "storage",
+        "connection"
+      ]
+    },
+    "server": "./server/index.ts",
+    "defaultConfig": {
+      "dailyQuestionLimit": 5,
+      "questionsFile": "./assets/questions.yaml"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "@zhaojian-builtin/capture-mind-chat",
+  "version": "0.1.0",
+  "type": "module",
+  "zhaojian": {
+    "id": "capture.mind-chat",
+    "title": "随心记",
+    "description": "无压流式轻聊界面：支持自由倾诉、打字机流式回应、快捷回复、跳过/结束与单条删除，弱依赖随心问与心情插件。",
+    "category": "capture",
+    "privacyLevel": "USER_CONFIGURED",
+    "permissions": [
+      "signals:read",
+      "signals:write",
+      "ai:chat",
+      "rpc:register",
+      "ui:home-widget",
+      "ui:route"
+    ],
+    "inject": {
+      "required": [
+        "storage",
+        "ai",
+        "connection"
+      ]
+    },
+    "server": "./server/index.ts",
+    "client": "./client/index.tsx"
+  }
+}
