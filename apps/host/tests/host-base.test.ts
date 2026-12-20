@@ -28,12 +28,12 @@ afterEach(async () => {
 
 describe('apps/host Server Cordis v4 与 zhaojian-base 底座', () => {
   it('插件热启用与热禁用触发 O(1) LIFO 零残留回滚（RPC 与事件完全清零）', async () => {
-    const vaultDir = makeTempVault()
+    const homeDir = makeTempVault()
     let eventCount = 0
 
     const samplePlugin: DiscoveredPlugin = {
       source: 'builtin',
-      rootDir: vaultDir,
+      rootDir: homeDir,
       manifest: {
         id: 'test.echo',
         title: 'Echo 测试插件',
@@ -56,7 +56,7 @@ describe('apps/host Server Cordis v4 与 zhaojian-base 底座', () => {
     }
 
     const app = await createHostApp({
-      vaultDir,
+      homeDir,
       dbPath: ':memory:',
       startHttp: false,
       inMemoryPlugins: [samplePlugin],
@@ -85,10 +85,10 @@ describe('apps/host Server Cordis v4 与 zhaojian-base 底座', () => {
   })
 
   it('故障隔离（Rollback Safety）：初始化抛错的坏插件被标为 ERROR_ISOLATED 且不拖垮宿主', async () => {
-    const vaultDir = makeTempVault()
+    const homeDir = makeTempVault()
     const badPlugin: DiscoveredPlugin = {
-      source: 'vault',
-      rootDir: vaultDir,
+      source: 'builtin',
+      rootDir: homeDir,
       manifest: {
         id: 'test.broken',
         title: '故意故障插件',
@@ -106,7 +106,7 @@ describe('apps/host Server Cordis v4 与 zhaojian-base 底座', () => {
     }
 
     const app = await createHostApp({
-      vaultDir,
+      homeDir,
       dbPath: ':memory:',
       startHttp: false,
       inMemoryPlugins: [badPlugin],
@@ -129,18 +129,19 @@ describe('apps/host Server Cordis v4 与 zhaojian-base 底座', () => {
     const resolved = resolvePluginPatches(defaults, {
       patches: [
         { id: 'wisdom.buddhism', config: { density: 'zen' } },
-        { insert: { id: 'wisdom.stoicism', path: './plugins/stoicism', config: { tone: 'warm' } } },
+        { id: 'theme.serene-light', disabled: true, config: { variant: 'serene-dark' } },
       ],
     })
 
     // Whole-entry replacement: extraDefault is NOT preserved
     expect(resolved.get('wisdom.buddhism')?.config).toEqual({ density: 'zen' })
-    expect(resolved.get('wisdom.stoicism')?.insertPath).toBe('./plugins/stoicism')
+    expect(resolved.get('theme.serene-light')?.disabled).toBe(true)
+    expect(resolved.get('theme.serene-light')?.config).toEqual({ variant: 'serene-dark' })
   })
 
-  it('StorageService 保证 SQLite 唯一真相源 → Markdown Vault 单向幂等投影', async () => {
-    const vaultDir = makeTempVault()
-    const app = await createHostApp({ vaultDir, dbPath: ':memory:', startHttp: false })
+  it('StorageService 坚持双源分治：心情与今日一页存 SQLite（不双写 mood/moods），文档目录独立管理', async () => {
+    const homeDir = makeTempVault()
+    const app = await createHostApp({ homeDir, dbPath: ':memory:', startHttp: false })
     activeApps.push(app)
 
     const ts = new Date('2026-12-18T10:30:00').getTime()
@@ -152,13 +153,12 @@ describe('apps/host Server Cordis v4 与 zhaojian-base 底座', () => {
       note: '上午很专注',
     })
 
-    const moodMdPath = path.join(vaultDir, 'moods', '2026-12.md')
-    expect(fs.existsSync(moodMdPath)).toBe(true)
-    expect(fs.readFileSync(moodMdPath, 'utf8')).toContain('上午很专注')
+    expect(app.ctx.storage.listMoodsByMonth('2026-12')).toHaveLength(1)
+    expect(fs.existsSync(path.join(homeDir, 'moods'))).toBe(false)
+    expect(fs.existsSync(path.join(homeDir, 'mood'))).toBe(false)
 
-    // Deleting from SQLite re-projects Markdown cleanly
     expect(app.ctx.storage.deleteMood('m1')).toBe(true)
-    expect(fs.readFileSync(moodMdPath, 'utf8')).toContain('本月暂无记录')
+    expect(app.ctx.storage.listMoodsByMonth('2026-12')).toHaveLength(0)
 
     app.ctx.storage.saveDailyPage({
       date: '2026-12-18',
@@ -170,13 +170,12 @@ describe('apps/host Server Cordis v4 与 zhaojian-base 底座', () => {
       generatedAt: ts,
     })
 
-    const dailyMdPath = path.join(vaultDir, 'daily', '2026-12-18.md')
-    expect(fs.readFileSync(dailyMdPath, 'utf8')).toContain('应无所住而生其心')
+    expect(app.ctx.storage.getDailyPage('2026-12-18')?.wisdomMapping).toBe('应无所住而生其心。')
   })
 
   it('AiService 对 LOCAL_ONLY 插件强制拦截非回环外网 URL', async () => {
-    const vaultDir = makeTempVault()
-    const app = await createHostApp({ vaultDir, dbPath: ':memory:', startHttp: false })
+    const homeDir = makeTempVault()
+    const app = await createHostApp({ homeDir, dbPath: ':memory:', startHttp: false })
     activeApps.push(app)
 
     app.ctx.ai.updateConfig({
@@ -207,8 +206,8 @@ describe('apps/host Server Cordis v4 与 zhaojian-base 底座', () => {
   })
 
   it('webServer 仅绑定 127.0.0.1 并校验会话令牌与 RPC 通道', async () => {
-    const vaultDir = makeTempVault()
-    const app = await createHostApp({ vaultDir, dbPath: ':memory:', port: 0, startHttp: true })
+    const homeDir = makeTempVault()
+    const app = await createHostApp({ homeDir, dbPath: ':memory:', port: 0, startHttp: true })
     activeApps.push(app)
 
     const baseUrl = app.server?.url ?? ''

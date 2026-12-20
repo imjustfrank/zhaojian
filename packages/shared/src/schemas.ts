@@ -11,6 +11,7 @@ export const UserPreferencesSchema = z.object({
   wisdomDensity: z.enum(['gentle', 'insight', 'zen']).default('insight'),
   dailyQuestionLimit: z.number().int().min(0).max(5).default(5),
   onboardingCompleted: z.boolean().default(false),
+  docsDir: z.string().max(500).default(''),
 })
 
 export const PluginManifestSchema = z.object({
@@ -33,16 +34,9 @@ export const PluginManifestSchema = z.object({
 })
 
 export const CordisPatchEntrySchema = z.object({
-  id: z.string().min(1).optional(),
+  id: z.string().min(1),
   disabled: z.boolean().optional(),
   config: z.record(z.string(), z.unknown()).optional(),
-  insert: z
-    .object({
-      id: z.string().min(1),
-      path: z.string().min(1),
-      config: z.record(z.string(), z.unknown()).optional(),
-    })
-    .optional(),
 })
 
 export const CordisPatchFileSchema = z.object({
@@ -58,4 +52,27 @@ export const MoodLogInputSchema = z.object({
 export const PluginToggleInputSchema = z.object({
   id: z.string().min(1),
   enabled: z.boolean(),
+})
+
+const SAFE_MD_REL_PATH = z
+  .string()
+  .min(1, '文档路径不能为空')
+  .max(300, '文档路径过长')
+  .refine(
+    (p) =>
+      !p.includes('\0') &&
+      !p.startsWith('/') &&
+      !p.startsWith('\\') &&
+      !p.split(/[\\/]/).includes('..') &&
+      p.toLowerCase().endsWith('.md'),
+    '仅允许文档目录内的相对 .md 路径，禁止路径穿越',
+  )
+
+export const DocumentPathInputSchema = z.object({
+  relPath: SAFE_MD_REL_PATH,
+})
+
+export const DocumentWriteInputSchema = z.object({
+  relPath: SAFE_MD_REL_PATH,
+  content: z.string(),
 })

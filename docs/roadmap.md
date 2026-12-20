@@ -41,8 +41,8 @@
   * `@zhaojian/ui-primitives`：温润静雅基础 React 原子组件 + 语义化主题变量；
   * 内置**插件中心**（权限/依赖查看与免重启热启停）及**极简设置页 + 可跳过 30 秒首次引导**（图形化模型配置与「测试连接」、可选称呼、默认智慧浓度、每日提问上限 0~5）。
 * **极简透明的数据、配置与 AI 底座**：
-  * **数据层**：`better-sqlite3` + 原生参数化 SQL 的 TS 函数封装 + `PRAGMA user_version`；明确 **SQLite 为唯一真相源 → 本地 Markdown Vault 为单向幂等导出**（V1 严禁双向同步）；Zod 仅在 3 个外部不可信边界校验；
-  * **配置层**：默认预设 Bundle + **按插件 `id` 整块替换 `config` 的 `~/.zhaojian/vault/cordis.patch.yml`**（含 `disabled` 与 `- insert:`，零深合并黑盒）；
+  * **数据层**：`better-sqlite3` + 原生参数化 SQL 的 TS 函数封装 + `PRAGMA user_version`；采用**按数据性质分治的双源模型**：高频结构化交互（心情、对话、信号）以 `data/zhaojian.db` 为唯一真相源，长文/日记以用户 `docs/`（可原地指向本机已有 MD 文件夹，不拷贝）为唯一真相源、SQLite 仅存轻量索引；Zod 仅在外部不可信边界校验；
+  * **配置层**：默认预设 Bundle + **按插件 `id` 整块替换 `config` 的 `~/.zhaojian/config/cordis.patch.yml`**（含 `disabled` 开关与 `docsDir`，零深合并黑盒）；
   * **AI 网关**：Node 22 原生 `fetch` + ~60 行透明 SSE 解析器实现**统一 OpenAI 兼容协议**（覆盖主流云端 API 与本机 Ollama / LM Studio），内建 `LOCAL_ONLY` 回环 URL 硬拦截；
   * **单命令一键启动**：`npm start` 单进程托管静态前端资源、自动选空闲端口并打开默认浏览器。
 
@@ -55,7 +55,7 @@
 | `wisdom.buddhism` | 外置三档浓度 Prompt 模板（柔和白话 / 点睛映照 / 深入禅观），通过 `daily_page:assemble` 洋葱瀑布流挂载映照 |
 | `core.daily-page` | 《今日一页》**按需触发生成 + 缓存 + 最小纠错/手动重生成** + 按日回看；覆盖全天留白与仅点心情的稀疏态；以自然事件要点呈现“今日发生了什么”（避免强造时间戳幻觉） |
 | `theme.serene-light` | 温润静雅默认主题 Token 插件 |
-| `demo.echo`（参考样板插件） | 统一置于 `plugins/demo.echo/` 的最小双端热插拔样板插件（后续新增或开发插件均直接在 `plugins/` 内扩展，同时兼容放入 `~/.zhaojian/vault/plugins/` 免重启热挂载与干净卸载） |
+| `demo.echo`（参考样板插件） | 统一置于 `plugins/demo.echo/` 的最小双端热插拔样板插件（后续新增或开发插件均直接在 `plugins/` 单一入口内扩展，支持免重启热启停与干净卸载） |
 
 > [!IMPORTANT]
 > **V1 明确边界（不做过度工程）**：
@@ -69,7 +69,7 @@
 | :--- | :--- | :--- |
 | **M1.1 双端微内核与 `zhaojian-base`** | Server/Client 双端 Cordis v4 + RPC/Stream 连接层 + `PLATFORM_MODULES` / `ui-slots` / `ui-primitives` + 原生 SQL 封装与单向 Markdown 导出 + OpenAI 兼容网关 + `cordis.patch.yml` 加载器 + 插件中心与模型连接测试 | Vitest 自动化验证：① 插件双端热加载与禁用后 RPC、事件、UI 插槽 100% 零残留；② 故意抛错的坏插件被安全隔离为 `ERROR_ISOLATED` 不崩宿主 |
 | **M1.2 首批核心插件闭环** | 先定稿 20~30 题 `questions.yaml` 与三档智慧 Prompt；上架 5 个核心业务插件与默认主题跑通 L0 全链路 | 关掉 `capture.mood-picker` 时随心问与今日一页无报错降级；Stream RPC 流式回复丝滑；5 问状态机准确；仅点心情也能产出真诚的轻版《今日一页》 |
-| **M1.3 插件扩展验证与日用验收（V1 完成）** | `plugins/` 统一插件扩展与 `vault/plugins/` 免重启热加载生效；`npm start` 单命令一键启动就绪 | 创作者连续 **7~14 天**真实日用：点心情 < 3 秒、轻聊 3 问 < 2 分钟、覆盖稀疏态与断更留白、本地 `data.db` 与每日 `.md` 档案清晰无损 |
+| **M1.3 插件扩展验证与日用验收（V1 完成）** | `plugins/` 统一插件入口扩展与免重启热启停生效；`npm start` 单命令一键启动就绪 | 创作者连续 **7~14 天**真实日用：点心情 < 3 秒、轻聊 3 问 < 2 分钟、覆盖稀疏态与断更留白、本地 `data.db` 与每日 `.md` 档案清晰无损 |
 
 ---
 

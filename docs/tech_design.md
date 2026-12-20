@@ -57,16 +57,16 @@ flowchart TB
 
     subgraph L2["L2 · 配置装配与 Bundle 层 (Declarative Assembly)"]
         B1["内置预设 Bundle\n(极简无压默认包 / V2 经典记录包)"]
-        B2["用户覆盖层 ~/.zhaojian/vault/cordis.patch.yml\n(按插件 ID 整块替换 config / disabled 开关 / insert 外部插件)"]
+        B2["用户覆盖层 ~/.zhaojian/config/cordis.patch.yml\n(按插件 ID 整块替换 config / disabled 开关 / docsDir)"]
     end
 
     subgraph L1["L1 · 基础底座服务层 (zhaojian-base · 对标 dsh-base)"]
         direction LR
         subgraph L1_BE["后端底座服务 (挂载于 Server ctx)"]
             BE1["webServer & connection\n(node:http + 动态 RPC/Stream 表 + Origin 准入 + __ZJ_BOOT__)"]
-            BE2["storage\n(better-sqlite3 原生 SQL 函数封装 → Markdown 单向投影)"]
+            BE2["storage\n(better-sqlite3 结构化真相源 + docsDir MD 真相源与增量索引)"]
             BE3["ai\n(原生 fetch OpenAI/Ollama 兼容层 + LOCAL_ONLY 硬拦截)"]
-            BE4["pluginLoader\n(扫描内置与 vault/plugins + 异常捕获回滚隔离)"]
+            BE4["pluginLoader\n(扫描统一 plugins/ 入口 + 异常捕获回滚隔离)"]
         end
         subgraph L1_FE["前端底座服务 (挂载于 Client ctx)"]
             FE1["clientConnection\n(强类型 Unary RPC & Stream RPC 客户端)"]
@@ -218,7 +218,7 @@ flowchart LR
 
 ## 四、插件包规范、配置 Patch 与事件调度约定
 
-### 4.1 统一插件目录结构（内置与外部 `vault/plugins/` 完全同构）
+### 4.1 统一插件目录结构（单一 `plugins/` 入口）
 
 每个插件都是一个自包含目录，通过 `package.json` 中的 `zhaojian` 字段声明前后端入口、权限与默认配置（对齐 `dsh` 的 `dsh.bundle` / `dsh.client` 约定）：
 
@@ -258,17 +258,17 @@ plugins/capture.mood-picker/
 }
 ```
 
-> **开发态与外部 DIY 加载说明**：仓库内官方内置插件在开发期由 Vite / `tsx` 直接按源码热更新；用户放入 `~/.zhaojian/vault/plugins/<id>/` 的外部 DIY 插件直接提供编译好的单文件 ESM `.js`（把 `PLATFORM_MODULES` 标为 external），或纯声明式 `assets/`（Lv.1 零代码题库/智慧流派/主题插件）。
+> **统一入口说明**：所有插件均位于仓库 `plugins/<id>/` 单一入口下，后端由 `tsx` 加载、前端经 `platform-bridge` 按需转译为标准 ESM `.js` 并通过 `importmap` 共享唯一的 `PLATFORM_MODULES` 实例；本机 `~/.zhaojian/` 仅按 `config/`、`data/`、`docs/` 三分保存配置、数据库与 Markdown 文档，不加载外部代码。
 
 ### 4.2 分层配置与 `cordis.patch.yml`（整块替换、零深合并黑盒）
 
 完全对齐 `dsh` 官方配置合并语义，按以下顺序自底向上求值：
 1. **底座默认层**：`zhaojian-base`（核心服务默认参数）；
 2. **预设 Bundle 层**：如 `bundle.minimal`（V1 默认启用的 L0 核心插件列表及默认 `config`）；
-3. **用户覆盖层（`~/.zhaojian/vault/cordis.patch.yml`）**：用户在界面上的所有启停、模型配置、参数调整或外部插件挂载均持久化于此。
+3. **用户覆盖层（`~/.zhaojian/config/cordis.patch.yml`）**：用户在界面上的所有启停、模型配置、文档目录与参数调整均持久化于此。
 
 ```yaml
-# ~/.zhaojian/vault/cordis.patch.yml 示例
+# ~/.zhaojian/config/cordis.patch.yml 示例
 patches:
   # 1. 按 ID 定位已有插件：整块替换 config（Whole-Entry Replacement，不做递归深合并）
   - id: ai
@@ -281,16 +281,9 @@ patches:
     config:
       density: "insight" # gentle | insight | zen
 
-  # 2. 一键禁用某个内置插件（触发双端 Fiber LIFO 卸载，上游弱依赖自动降级）
+  # 2. 一键禁用某个插件（触发双端 Fiber LIFO 卸载，上游弱依赖自动降级）
   - id: capture.mood-picker
     disabled: true
-
-  # 3. 动态插入本机 vault/plugins/ 下的 DIY 插件
-  - insert:
-      id: wisdom.stoicism
-      path: "./plugins/wisdom.stoicism"
-      config:
-        tone: "warm"
 ```
 
 ### 4.3 Cordis 事件调度语义规范（避坑约束）

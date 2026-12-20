@@ -1,6 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { ChatMessage, DailyPage, LifeSignal, MoodEntry } from '@zhaojian/shared/types'
+import type {
+  ChatMessage,
+  DailyPage,
+  DocumentMeta,
+  DocumentRecord,
+  DocumentSyncResult,
+  LifeSignal,
+  MoodEntry,
+} from '@zhaojian/shared/types'
 import Database from 'better-sqlite3'
 import { type Context, Service } from 'cordis'
 
@@ -48,50 +56,75 @@ const MIGRATIONS: readonly string[] = [
     generated_at INTEGER NOT NULL
   );
   `,
+  `
+  CREATE TABLE IF NOT EXISTS documents (
+    rel_path TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    mtime_ms REAL NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    excerpt TEXT NOT NULL DEFAULT '',
+    indexed_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_documents_mtime ON documents(mtime_ms DESC);
+  `,
 ]
 
-const MOOD_EMOJI: Record<number, string> = {
-  1: '😞 郁闷',
-  2: '😕 有点低落',
-  3: '😐 一般',
-  4: '🙂 不错',
-  5: '😄 开心',
+const SKIP_SCAN_DIRS = new Set(['node_modules'])
+const SAFE_PLUGIN_ID_RE = /^[a-zA-Z0-9._-]+$/
+
+function toPosixRelPath(raw: string): string {
+  return raw.replaceAll('\\', '/').replace(/^\/+/, '')
 }
 
-function formatDate(ts: number): string {
-  const d = new Date(ts)
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
+function extractTitleAndExcerpt(
+  relPath: string,
+  content: string,
+): {
+  title: string
+  excerpt: string
+} {
+  const headingMatch = content.match(/^\s*#\s+(.+?)\s*$/m)
+  const fallbackTitle = path.posix.basename(relPath, path.posix.extname(relPath))
+  const title = headingMatch?.[1]?.trim() || fallbackTitle
 
-function formatTime(ts: number): string {
-  const d = new Date(ts)
-  const hh = String(d.getHours()).padStart(2, '0')
-  const mm = String(d.getMinutes()).padStart(2, '0')
-  return `${hh}:${mm}`
+  const plain = content
+    .replace(/^---[\s\S]*?---\s*/m, '')
+    .replace(/^\s*#{1,6}\s+/gm, '')
+    .replace(/[`*_~>[\]()]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  return {
+    title,
+    excerpt: plain.slice(0, 160),
+  }
 }
 
 export interface StorageOptions {
-  vaultDir: string
+  dataDir: string
+  docsDir: string
   dbPath?: string | undefined
 }
 
 /**
- * Local-first storage service:
- * - SQLite (`better-sqlite3`) is the Single Source of Truth
- * - Markdown Vault is a one-way idempotent write-through projection
+ * Local-first hybrid storage service:
+ * - Structured interaction data (moods, chat, signals, daily pages): SQLite is Single Source of Truth.
+ * - Long-form Markdown documents: local `docsDir` files are Single Source of Truth; SQLite `documents`
+ *   table stores lightweight metadata index synced on startup, in-app writes, and explicit refresh.
  */
 export class StorageService extends Service {
   private readonly db: Database.Database
-  readonly vaultDir: string
+  readonly dataDir: string
+  private docsDir: string
 
   constructor(ctx: Context, options: StorageOptions) {
     super(ctx, 'storage')
-    this.vaultDir = options.vaultDir
-    fs.mkdirSync(this.vaultDir, { recursive: true })
-    const dbPath = options.dbPath ?? path.join(this.vaultDir, 'data.db')
+    this.dataDir = path.resolve(options.dataDir)
+    this.docsDir = path.resolve(options.docsDir)
+    fs.mkdirSync(this.dataDir, { recursive: true })
+    fs.mkdirSync(this.docsDir, { recursive: true })
+
+    const dbPath = options.dbPath ?? path.join(this.dataDir, 'zhaojian.db')
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
     this.migrate()
@@ -112,6 +145,203 @@ export class StorageService extends Service {
       })
       tx()
     }
+  }
+
+  /**
+   * Allocate an isolated private data directory for a plugin under `<dataDir>/plugins/<pluginId>`.
+   */
+  getPluginDataDir(pluginId: string): string {
+    if (!SAFE_PLUGIN_ID_RE.test(pluginId) || pluginId.includes('..')) {
+      throw new Error(`非法插件 ID: ${pluginId}`)
+    }
+    const dir = path.join(this.dataDir, 'plugins', pluginId)
+    fs.mkdirSync(dir, { recursive: true })
+    return dir
+  }
+
+  getDocsDir(): string {
+    return this.docsDir
+  }
+
+  setDocsDir(nextDir: string): DocumentSyncResult {
+    const resolved = path.resolve(nextDir)
+    fs.mkdirSync(resolved, { recursive: true })
+    if (resolved !== this.docsDir) {
+      this.docsDir = resolved
+      this.db.prepare('DELETE FROM documents').run()
+    }
+    return this.syncDocumentIndex()
+  }
+
+  private resolveSafeDocPath(relPath: string): { normalizedRel: string; absPath: string } {
+    const normalizedRel = toPosixRelPath(relPath.trim())
+    if (
+      !normalizedRel ||
+      normalizedRel.includes('\0') ||
+      normalizedRel.split('/').includes('..') ||
+      !normalizedRel.toLowerCase().endsWith('.md')
+    ) {
+      throw new Error(`非法 Markdown 文档路径: ${relPath}`)
+    }
+    const absPath = path.resolve(this.docsDir, normalizedRel)
+    const rootPrefix = this.docsDir.endsWith(path.sep) ? this.docsDir : `${this.docsDir}${path.sep}`
+    if (!absPath.startsWith(rootPrefix)) {
+      throw new Error(`拒绝访问文档目录之外的路径: ${relPath}`)
+    }
+    return { normalizedRel, absPath }
+  }
+
+  private upsertDocumentRow(meta: DocumentMeta): void {
+    this.db
+      .prepare(
+        `INSERT INTO documents (rel_path, title, mtime_ms, size_bytes, excerpt, indexed_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(rel_path) DO UPDATE SET
+           title = excluded.title,
+           mtime_ms = excluded.mtime_ms,
+           size_bytes = excluded.size_bytes,
+           excerpt = excluded.excerpt,
+           indexed_at = excluded.indexed_at`,
+      )
+      .run(meta.relPath, meta.title, meta.mtimeMs, meta.sizeBytes, meta.excerpt, meta.indexedAt)
+  }
+
+  /**
+   * Incremental metadata scan over `docsDir` (no background watcher).
+   * Skips hidden directories (e.g. `.git`, `.obsidian`) and `node_modules`.
+   */
+  syncDocumentIndex(): DocumentSyncResult {
+    fs.mkdirSync(this.docsDir, { recursive: true })
+
+    const existingRows = this.db
+      .prepare('SELECT rel_path, mtime_ms, size_bytes FROM documents')
+      .all() as Array<{ rel_path: string; mtime_ms: number; size_bytes: number }>
+    const existingMap = new Map(
+      existingRows.map((row) => [
+        row.rel_path,
+        { mtimeMs: row.mtime_ms, sizeBytes: row.size_bytes },
+      ]),
+    )
+
+    const seen = new Set<string>()
+    let updated = 0
+    const now = Date.now()
+
+    const walk = (dir: string): void => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name.startsWith('.') || SKIP_SCAN_DIRS.has(entry.name)) continue
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) {
+          walk(full)
+          continue
+        }
+        if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.md')) continue
+
+        const relPath = toPosixRelPath(path.relative(this.docsDir, full))
+        seen.add(relPath)
+        const stat = fs.statSync(full)
+        const prev = existingMap.get(relPath)
+        if (prev && prev.mtimeMs === stat.mtimeMs && prev.sizeBytes === stat.size) {
+          continue
+        }
+        const content = fs.readFileSync(full, 'utf8')
+        const { title, excerpt } = extractTitleAndExcerpt(relPath, content)
+        this.upsertDocumentRow({
+          relPath,
+          title,
+          mtimeMs: stat.mtimeMs,
+          sizeBytes: stat.size,
+          excerpt,
+          indexedAt: now,
+        })
+        updated += 1
+      }
+    }
+
+    const tx = this.db.transaction(() => {
+      walk(this.docsDir)
+      let removed = 0
+      const deleteStmt = this.db.prepare('DELETE FROM documents WHERE rel_path = ?')
+      for (const relPath of existingMap.keys()) {
+        if (!seen.has(relPath)) {
+          deleteStmt.run(relPath)
+          removed += 1
+        }
+      }
+      return removed
+    })
+
+    const removed = tx()
+    return {
+      docsDir: this.docsDir,
+      total: seen.size,
+      updated,
+      removed,
+    }
+  }
+
+  listDocuments(): DocumentMeta[] {
+    const rows = this.db
+      .prepare('SELECT * FROM documents ORDER BY mtime_ms DESC, rel_path ASC')
+      .all() as Array<Record<string, unknown>>
+    return rows.map((row) => ({
+      relPath: String(row.rel_path),
+      title: String(row.title),
+      mtimeMs: Number(row.mtime_ms),
+      sizeBytes: Number(row.size_bytes),
+      excerpt: String(row.excerpt ?? ''),
+      indexedAt: Number(row.indexed_at),
+    }))
+  }
+
+  readDocument(relPath: string): DocumentRecord {
+    const { normalizedRel, absPath } = this.resolveSafeDocPath(relPath)
+    if (!fs.existsSync(absPath)) {
+      this.db.prepare('DELETE FROM documents WHERE rel_path = ?').run(normalizedRel)
+      throw new Error(`未找到 Markdown 文档: ${normalizedRel}`)
+    }
+    const stat = fs.statSync(absPath)
+    const content = fs.readFileSync(absPath, 'utf8')
+    const { title, excerpt } = extractTitleAndExcerpt(normalizedRel, content)
+    const meta: DocumentMeta = {
+      relPath: normalizedRel,
+      title,
+      mtimeMs: stat.mtimeMs,
+      sizeBytes: stat.size,
+      excerpt,
+      indexedAt: Date.now(),
+    }
+    this.upsertDocumentRow(meta)
+    return { ...meta, content }
+  }
+
+  writeDocument(relPath: string, content: string): DocumentRecord {
+    const { normalizedRel, absPath } = this.resolveSafeDocPath(relPath)
+    fs.mkdirSync(path.dirname(absPath), { recursive: true })
+    fs.writeFileSync(absPath, content, 'utf8')
+    const stat = fs.statSync(absPath)
+    const { title, excerpt } = extractTitleAndExcerpt(normalizedRel, content)
+    const meta: DocumentMeta = {
+      relPath: normalizedRel,
+      title,
+      mtimeMs: stat.mtimeMs,
+      sizeBytes: stat.size,
+      excerpt,
+      indexedAt: Date.now(),
+    }
+    this.upsertDocumentRow(meta)
+    return { ...meta, content }
+  }
+
+  deleteDocument(relPath: string): boolean {
+    const { normalizedRel, absPath } = this.resolveSafeDocPath(relPath)
+    let existed = false
+    if (fs.existsSync(absPath)) {
+      fs.rmSync(absPath)
+      existed = true
+    }
+    const res = this.db.prepare('DELETE FROM documents WHERE rel_path = ?').run(normalizedRel)
+    return existed || res.changes > 0
   }
 
   insertSignal(signal: LifeSignal): void {
@@ -174,7 +404,6 @@ export class StorageService extends Service {
       JSON.stringify(entry.tags),
       entry.note ?? null,
     )
-    this.projectMonthMoodsMarkdown(formatDate(entry.recordedAt).slice(0, 7))
   }
 
   listMoodsByMonth(yearMonth: string): MoodEntry[] {
@@ -197,13 +426,8 @@ export class StorageService extends Service {
   }
 
   deleteMood(id: string): boolean {
-    const row = this.db.prepare('SELECT recorded_at FROM mood_entries WHERE id = ?').get(id) as
-      | { recorded_at: number }
-      | undefined
-    if (!row) return false
-    this.db.prepare('DELETE FROM mood_entries WHERE id = ?').run(id)
-    this.projectMonthMoodsMarkdown(formatDate(row.recorded_at).slice(0, 7))
-    return true
+    const res = this.db.prepare('DELETE FROM mood_entries WHERE id = ?').run(id)
+    return res.changes > 0
   }
 
   insertChatMessage(msg: ChatMessage): void {
@@ -250,7 +474,6 @@ export class StorageService extends Service {
          ON CONFLICT(date) DO UPDATE SET payload_json = excluded.payload_json, generated_at = excluded.generated_at`,
       )
       .run(page.date, JSON.stringify(page), page.generatedAt)
-    this.projectDailyPageMarkdown(page)
   }
 
   getDailyPage(date: string): DailyPage | undefined {
@@ -258,60 +481,5 @@ export class StorageService extends Service {
       | { payload_json: string }
       | undefined
     return row ? (JSON.parse(row.payload_json) as DailyPage) : undefined
-  }
-
-  /** One-way idempotent Markdown projection for monthly mood entries. */
-  projectMonthMoodsMarkdown(yearMonth: string): string {
-    const entries = this.listMoodsByMonth(yearMonth)
-    const dir = path.join(this.vaultDir, 'moods')
-    fs.mkdirSync(dir, { recursive: true })
-    const filePath = path.join(dir, `${yearMonth}.md`)
-
-    const lines = [`# 心情记录 · ${yearMonth}`, '']
-    if (entries.length === 0) {
-      lines.push('*本月暂无记录*')
-    } else {
-      for (const e of entries) {
-        const tagPart = e.tags.length > 0 ? ` [${e.tags.join(' / ')}]` : ''
-        const notePart = e.note ? ` — ${e.note}` : ''
-        lines.push(
-          `- **${formatDate(e.recordedAt)} ${formatTime(e.recordedAt)}** ${MOOD_EMOJI[e.level] ?? e.level}${tagPart}${notePart}`,
-        )
-      }
-    }
-    fs.writeFileSync(filePath, `${lines.join('\n')}\n`, 'utf8')
-    return filePath
-  }
-
-  /** One-way idempotent Markdown projection for DailyPage. */
-  projectDailyPageMarkdown(page: DailyPage): string {
-    const dir = path.join(this.vaultDir, 'daily')
-    fs.mkdirSync(dir, { recursive: true })
-    const filePath = path.join(dir, `${page.date}.md`)
-
-    const lines: string[] = [`# 今日一页 · ${page.date}`, '']
-    if (page.moodFlow.length > 0) {
-      lines.push('## 今日心情流动')
-      for (const m of page.moodFlow) {
-        const note = m.note ? `（${m.note}）` : ''
-        lines.push(`- ${formatTime(m.recordedAt)} ${MOOD_EMOJI[m.level] ?? m.level}${note}`)
-      }
-      lines.push('')
-    }
-    if (page.highlights.length > 0) {
-      lines.push('## 今日发生了什么')
-      for (const item of page.highlights) {
-        lines.push(`- ${item}`)
-      }
-      lines.push('')
-    }
-    lines.push('## 今日觉察', page.reflection, '')
-    if (page.wisdomMapping) {
-      lines.push('## 智慧映照', page.wisdomMapping, '')
-    }
-    lines.push('## 一句话回应', `> ${page.mirrorReply}`, '')
-
-    fs.writeFileSync(filePath, lines.join('\n'), 'utf8')
-    return filePath
   }
 }

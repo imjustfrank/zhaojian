@@ -71,7 +71,7 @@ export interface PluginRuntimeInfo {
   description?: string | undefined
   version: string
   category: PluginManifest['category']
-  source: 'builtin' | 'vault'
+  source: 'builtin'
   enabled: boolean
   status: PluginFiberStatus
   privacyLevel: PrivacyLevel
@@ -93,19 +93,33 @@ export interface UserPreferences {
   wisdomDensity: WisdomDensity
   dailyQuestionLimit: number
   onboardingCompleted: boolean
+  docsDir: string
+}
+
+export interface DocumentMeta {
+  relPath: string
+  title: string
+  mtimeMs: number
+  sizeBytes: number
+  excerpt: string
+  indexedAt: number
+}
+
+export interface DocumentRecord extends DocumentMeta {
+  content: string
+}
+
+export interface DocumentSyncResult {
+  docsDir: string
+  total: number
+  updated: number
+  removed: number
 }
 
 export interface CordisPatchEntry {
-  id?: string | undefined
+  id: string
   disabled?: boolean | undefined
   config?: Record<string, unknown> | undefined
-  insert?:
-    | {
-        id: string
-        path: string
-        config?: Record<string, unknown> | undefined
-      }
-    | undefined
 }
 
 export interface CordisPatchFile {
@@ -116,7 +130,10 @@ export interface BootPayload {
   version: string
   apiBaseUrl: string
   token: string
-  vaultDir: string
+  homeDir: string
+  configDir: string
+  dataDir: string
+  docsDir: string
   plugins: PluginRuntimeInfo[]
   preferences: UserPreferences
   aiConfigured: boolean

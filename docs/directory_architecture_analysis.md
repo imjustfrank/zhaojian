@@ -45,7 +45,7 @@
 
 ### 5. 取消顶层 `examples/` 目录，所有插件统一归入根目录 `plugins/`
 - **为什么去掉 `examples/`**：单独建一个 `examples/vault-plugins/demo-echo/` 会人为制造“插件到底放哪儿”的目录分叉。把最小参考样板插件直接放进 **`plugins/demo.echo/`** 后，全仓库所有插件（官方核心业务插件、参考样板插件、以及后续开发者新增或调试的自定义插件）**只认 `plugins/` 这一个统一目录**，遵循完全一致的垂直切分结构（`package.json` + 可选 `server/` + 可选 `client/` + 可选 `assets/`）。
-- 用户或开发者想新增插件时，直接在 `plugins/<plugin-id>/` 下参照 `plugins/demo.echo/` 开发即可；同时 `loader` 依然保留扫描本机运行期 `~/.zhaojian/vault/plugins/` 的能力，无需在代码仓库顶层再留一个冗余的 `examples/` 文件夹。
+- 用户或开发者想新增插件时，直接在 `plugins/<plugin-id>/` 下参照 `plugins/demo.echo/` 开发即可，全栈只保留 `plugins/` 这一个插件入口，避免与本机数据目录混杂。
 
 ### 6. 打通 `plugins/*` 的 `.ts/.tsx` 源码转译与 `PLATFORM_MODULES` `importmap` 桥接
 - 浏览器原生 `import()` 只能执行编译后的标准 ESM `.js`，不能直接执行 `.tsx` 源码；同时静态架构守卫 `scripts/arch_lint.mjs` 专门针对 `.ts` / `.tsx` AST 检查跨插件导入（`ARCH-01`）、越权调库（`ARCH-02`）与私调 `fetch`（`ARCH-04`）。
@@ -102,7 +102,7 @@ zhaojian/
 └── package.json                       # npm workspaces 根配置与统一命令入口
 ```
 
-*(注：运行期个人数据不在仓库内，统一保存在本机 `~/.zhaojian/vault/`，包含 `data.db`、`cordis.patch.yml`、单向导出的 `daily/` & `moods/` Markdown 档案及运行期外部插件目录 `plugins/`。)*
+*(注：运行期个人配置与数据不在仓库内，统一保存在本机 `~/.zhaojian/` 并按职责极简三分：`config/cordis.patch.yml` 存唯一配置、`data/zhaojian.db`（及按需 `data/plugins/<plugin-id>/`）存结构化真相源与 MD 索引、`docs/`（可在设置页指向本机任意已有 Markdown 目录，不拷贝）存用户长文/日记 Markdown 真相源；所有插件代码统一归属仓库 `plugins/` 单一入口。)*
 
 ---
 

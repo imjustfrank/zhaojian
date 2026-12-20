@@ -15,6 +15,9 @@
     "inject": {
       "required": [
         "connection"
+      ],
+      "optional": [
+        "pluginManager"
       ]
     },
     "server": "./server/index.ts",

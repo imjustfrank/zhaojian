@@ -1,6 +1,6 @@
 import type { PluginRuntimeInfo } from '@zhaojian/shared/types'
 import { Badge, Button, Card, Notice } from '@zhaojian/ui-primitives'
-import { useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { useClientApp } from '../base/context.ts'
 import type { ClientPluginHost, ClientPluginLoader } from '../loader/loader.ts'
 
@@ -18,20 +18,24 @@ function PluginCenterPage() {
     app.store.getSnapshot,
     app.store.getSnapshot,
   )
+  const togglingRef = useRef(false)
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<string | null>(null)
+  const [toggleError, setToggleError] = useState<{ pluginId: string; message: string } | null>(null)
 
   const onToggle = async (plugin: PluginRuntimeInfo) => {
+    if (togglingRef.current) return
+    togglingRef.current = true
     setBusyId(plugin.id)
-    setFeedback(null)
+    setToggleError((prev) => (prev?.pluginId === plugin.id ? null : prev))
     try {
-      const updated = await app.togglePlugin(plugin.id, !plugin.enabled)
-      setFeedback(
-        `插件「${updated.title}」已${updated.enabled ? '热启用' : '热禁用并清理副作用'}。`,
-      )
+      await app.togglePlugin(plugin.id, !plugin.enabled)
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : String(err))
+      setToggleError({
+        pluginId: plugin.id,
+        message: err instanceof Error ? err.message : String(err),
+      })
     } finally {
+      togglingRef.current = false
       setBusyId(null)
     }
   }
@@ -42,17 +46,14 @@ function PluginCenterPage() {
         <h2 style={{ margin: 0, fontSize: '20px' }}>插件中心</h2>
         <p style={{ margin: '6px 0 0', fontSize: '13px', color: 'var(--zj-muted)' }}>
           双端 Cordis v4 同构运行。热启停免重启、自动按 LIFO 回收前后端副作用；变更持久化至{' '}
-          <code>vault/cordis.patch.yml</code>。
+          <code>config/cordis.patch.yml</code>。
         </p>
       </div>
 
-      {feedback && <Notice tone="success">{feedback}</Notice>}
-
       {state.plugins.length === 0 ? (
-        <Card title="尚未发现外部或业务插件">
+        <Card title="尚未发现插件">
           <p style={{ margin: 0, fontSize: '14px', color: 'var(--zj-muted)' }}>
-            可将插件放入本机 <code>{app.boot.vaultDir}/plugins/</code> 目录，或等待 M1.2
-            内置插件上架。
+            当前统一插件目录 <code>plugins/</code> 下暂无已注册插件。
           </p>
         </Card>
       ) : (
@@ -65,7 +66,8 @@ function PluginCenterPage() {
               <Button
                 size="sm"
                 variant={plugin.enabled ? 'secondary' : 'primary'}
-                disabled={busyId === plugin.id}
+                disabled={busyId !== null}
+                style={{ minWidth: '76px' }}
                 onClick={() => void onToggle(plugin)}
               >
                 {busyId === plugin.id ? '切换中...' : plugin.enabled ? '热禁用' : '热启用'}
@@ -84,6 +86,11 @@ function PluginCenterPage() {
             {plugin.errorMessage && (
               <div style={{ marginTop: '10px' }}>
                 <Notice tone="danger">故障隔离原因：{plugin.errorMessage}</Notice>
+              </div>
+            )}
+            {toggleError?.pluginId === plugin.id && (
+              <div style={{ marginTop: '10px' }}>
+                <Notice tone="danger">切换失败：{toggleError.message}</Notice>
               </div>
             )}
           </Card>

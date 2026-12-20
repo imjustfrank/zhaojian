@@ -3,6 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import {
   AiConfigSchema,
+  DocumentPathInputSchema,
+  DocumentWriteInputSchema,
   PluginToggleInputSchema,
   UserPreferencesSchema,
 } from '@zhaojian/shared/schemas'
@@ -16,7 +18,8 @@ import { type DiscoveredPlugin, PluginManagerService } from './loader/loader.ts'
 import { readPatchFile, resolvePluginPatches, upsertPatchById } from './loader/patch.ts'
 
 export interface HostAppOptions {
-  vaultDir?: string | undefined
+  homeDir?: string | undefined
+  docsDir?: string | undefined
   dbPath?: string | undefined
   port?: number | undefined
   builtinPluginsDir?: string | undefined
@@ -27,7 +30,10 @@ export interface HostAppOptions {
 
 export interface HostApp {
   ctx: Context
-  vaultDir: string
+  homeDir: string
+  configDir: string
+  dataDir: string
+  getDocsDir: () => string
   token: string
   server?: RunningWebServer | undefined
   getBootPayload: (apiBaseUrl: string) => BootPayload
@@ -45,15 +51,29 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   wisdomDensity: 'insight',
   dailyQuestionLimit: 5,
   onboardingCompleted: false,
+  docsDir: '',
+}
+
+function resolveDocsDir(homeDir: string, configuredDocsDir: string): string {
+  const trimmed = configuredDocsDir.trim()
+  if (!trimmed) {
+    return path.join(homeDir, 'docs')
+  }
+  if (trimmed.startsWith('~/')) {
+    return path.join(os.homedir(), trimmed.slice(2))
+  }
+  return path.resolve(trimmed)
 }
 
 export async function createHostApp(options: HostAppOptions = {}): Promise<HostApp> {
-  const vaultDir = options.vaultDir ?? path.join(os.homedir(), '.zhaojian', 'vault')
+  const homeDir = path.resolve(options.homeDir ?? path.join(os.homedir(), '.zhaojian'))
+  const configDir = path.join(homeDir, 'config')
+  const dataDir = path.join(homeDir, 'data')
   const token = crypto.randomBytes(24).toString('hex')
   const ctx = new Context()
 
-  // Load saved AI & preferences from cordis.patch.yml
-  const patchFile = readPatchFile(vaultDir)
+  // Load saved AI & preferences from config/cordis.patch.yml
+  const patchFile = readPatchFile(configDir)
   const baseDefaults = new Map<string, Record<string, unknown>>([
     ['ai', { ...DEFAULT_AI_CONFIG }],
     ['preferences', { ...DEFAULT_PREFERENCES }],
@@ -68,15 +88,22 @@ export async function createHostApp(options: HostAppOptions = {}): Promise<HostA
     ? parsedPrefs.data
     : { ...DEFAULT_PREFERENCES }
 
+  const initialDocsDir = options.docsDir
+    ? path.resolve(options.docsDir)
+    : resolveDocsDir(homeDir, preferences.docsDir)
+
   // Mount L1 zhaojian-base services on Server Cordis
-  new StorageService(ctx, { vaultDir, dbPath: options.dbPath })
+  new StorageService(ctx, { dataDir, docsDir: initialDocsDir, dbPath: options.dbPath })
   new AiService(ctx, initialAi)
   new ConnectionService(ctx)
   new PluginManagerService(ctx, {
-    vaultDir,
+    configDir,
     builtinPluginsDir: options.builtinPluginsDir,
     inMemoryPlugins: options.inMemoryPlugins,
   })
+
+  // Startup lightweight incremental Markdown index sync
+  ctx.storage.syncDocumentIndex()
 
   // Register core system RPCs (bound to root fiber)
   ctx.connection.registerRpc(ctx, 'zhaojian-base', 'plugins.list', () =>
@@ -91,6 +118,7 @@ export async function createHostApp(options: HostAppOptions = {}): Promise<HostA
   ctx.connection.registerRpc(ctx, 'zhaojian-base', 'settings.get', () => ({
     ai: ctx.ai.getConfig(),
     preferences,
+    docsDir: ctx.storage.getDocsDir(),
   }))
 
   ctx.connection.registerRpc(ctx, 'zhaojian-base', 'settings.save', (params) => {
@@ -98,14 +126,22 @@ export async function createHostApp(options: HostAppOptions = {}): Promise<HostA
     if (input.ai !== undefined) {
       const validAi = AiConfigSchema.parse(input.ai)
       ctx.ai.updateConfig(validAi)
-      upsertPatchById(vaultDir, 'ai', { config: { ...validAi } })
+      upsertPatchById(configDir, 'ai', { config: { ...validAi } })
     }
     if (input.preferences !== undefined) {
       const validPrefs = UserPreferencesSchema.parse(input.preferences)
+      const nextDocsDir = resolveDocsDir(homeDir, validPrefs.docsDir)
+      if (nextDocsDir !== ctx.storage.getDocsDir()) {
+        ctx.storage.setDocsDir(nextDocsDir)
+      }
       preferences = validPrefs
-      upsertPatchById(vaultDir, 'preferences', { config: { ...validPrefs } })
+      upsertPatchById(configDir, 'preferences', { config: { ...validPrefs } })
     }
-    return { ai: ctx.ai.getConfig(), preferences }
+    return {
+      ai: ctx.ai.getConfig(),
+      preferences,
+      docsDir: ctx.storage.getDocsDir(),
+    }
   })
 
   ctx.connection.registerRpc(ctx, 'zhaojian-base', 'ai.testConnection', async (params) => {
@@ -113,13 +149,38 @@ export async function createHostApp(options: HostAppOptions = {}): Promise<HostA
     return await ctx.ai.testConnection(validAi)
   })
 
+  // Unified Markdown document source-of-truth RPCs
+  ctx.connection.registerRpc(ctx, 'zhaojian-base', 'docs.list', () => ctx.storage.listDocuments())
+
+  ctx.connection.registerRpc(ctx, 'zhaojian-base', 'docs.read', (params) => {
+    const { relPath } = DocumentPathInputSchema.parse(params)
+    return ctx.storage.readDocument(relPath)
+  })
+
+  ctx.connection.registerRpc(ctx, 'zhaojian-base', 'docs.write', (params) => {
+    const { relPath, content } = DocumentWriteInputSchema.parse(params)
+    return ctx.storage.writeDocument(relPath, content)
+  })
+
+  ctx.connection.registerRpc(ctx, 'zhaojian-base', 'docs.delete', (params) => {
+    const { relPath } = DocumentPathInputSchema.parse(params)
+    return { relPath, deleted: ctx.storage.deleteDocument(relPath) }
+  })
+
+  ctx.connection.registerRpc(ctx, 'zhaojian-base', 'docs.sync', () =>
+    ctx.storage.syncDocumentIndex(),
+  )
+
   await ctx.pluginManager.bootstrap()
 
   const getBootPayload = (apiBaseUrl: string): BootPayload => ({
     version: '0.1.0',
     apiBaseUrl,
     token,
-    vaultDir,
+    homeDir,
+    configDir,
+    dataDir,
+    docsDir: ctx.storage.getDocsDir(),
     plugins: ctx.pluginManager.listPlugins(),
     preferences,
     aiConfigured: ctx.ai.isConfigured(),
@@ -137,7 +198,10 @@ export async function createHostApp(options: HostAppOptions = {}): Promise<HostA
 
   return {
     ctx,
-    vaultDir,
+    homeDir,
+    configDir,
+    dataDir,
+    getDocsDir: () => ctx.storage.getDocsDir(),
     token,
     server,
     getBootPayload,

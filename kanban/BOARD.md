@@ -13,6 +13,10 @@
 - *(暂无卡点)*
 
 ## Done
+- **`CARD-15` 插件中心零抖动 UI 与双端热启停单行道串行锁**：删除顶部成功提示横幅根治卡片上下跳动，启用整页单锁 + 同步闸门与固定按钮宽度，并在 `PluginManagerService` 与 `ClientPluginLoader` 各加 1 条全局单行道，补齐双端并发压测，`npm run build && make check`（10 组 27 条）全绿。
+- **`CARD-14` 回归测试补齐与架构文档同步**：同步更新全部旧 `vaultDir` / `mood(s)/*.md` 测试断言，新增 `tests/card-12-hybrid-storage.test.ts` 验证目录三分、原地索引、外部修改直读、路径穿越拦截与切换 `docsDir` 重扫，并同步更新 `docs/`。
+- **`CARD-13` 清理心情插件 MD 双写并补齐设置页文档目录配置**：移除 `capture.mood-picker` 中 `exportMonthMoodsMarkdown` 双写逻辑；在设置页新增「文档目录（Markdown 真相源）」配置与「刷新文档索引」按钮，更新配置路径文案。
+- **`CARD-12` 本机目录收敛与双源存储底座重构（`config / data / docs`）**：落地 `~/.zhaojian/{config,data,docs}` 极简三层架构，新增 SQLite `documents` 索引表、启动增量扫描、`docs.*`（`list/read/write/delete/sync`）RPC 与 `getPluginDataDir()`，移除心情自动 Markdown 投影。
 - **`CARD-09` 一键记心情与留白心情日历（`capture.mood-picker`）**：落地双端心情插件（5 档表情一键点选、可选标签/备注、单条删除、`home.widgets` 卡片与 `/mood` 留白月历）、SQLite → `mood/YYYY-MM.md` 单向幂等导出与 `mood.todaySummary` 上下文接口，补齐 2 项集成测试，卸载零残留。
 - **`CARD-08` 准备初识题库、三档映照文案与默认浅色主题（`theme.serene-light`）**：定稿 24 道初识轻问题（`questions.yaml`）与三档佛学映照模板（`gentle`/`insight`/`zen`），落地 `theme.serene-light` 双端浅色主题插件与 3 项集成测试，卸载后 CSS 变量零残留。
 - **`CARD-07` 打通插件开发底子并升级样板插件（`demo.echo`）**：落地 `PLATFORM_MODULES` `<script type="importmap">` + `/static/platform/*.js` 单例桥接与 `.ts`/`.tsx` 内存 `esbuild` 转译管线，将 `plugins/demo.echo/` 升级为 TS/TSX 参考样板并补齐 3 项集成测试，`npm run build && make check`（16/16）全绿。

@@ -18,7 +18,9 @@ async function main() {
 
   const url = app.server?.url ?? 'http://127.0.0.1:3721'
   console.log(`[照见] 本地服务已启动: ${url}`)
-  console.log(`[照见] 本机数据目录: ${app.vaultDir}`)
+  console.log(`[照见] 配置目录: ${app.configDir}`)
+  console.log(`[照见] 数据目录: ${app.dataDir}`)
+  console.log(`[照见] 文档目录: ${app.getDocsDir()}`)
 
   if (!noOpen && process.platform === 'darwin') {
     execFile('open', [url])

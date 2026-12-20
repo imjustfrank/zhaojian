@@ -19,7 +19,7 @@ export interface BackendPluginModule {
 export interface DiscoveredPlugin {
   manifest: PluginManifest
   rootDir: string
-  source: 'builtin' | 'vault'
+  source: 'builtin'
   serverModule?: BackendPluginModule | undefined
 }
 
@@ -33,25 +33,26 @@ interface ManagedPluginRecord {
 }
 
 export interface PluginManagerOptions {
-  vaultDir: string
+  configDir: string
   builtinPluginsDir?: string | undefined
   inMemoryPlugins?: DiscoveredPlugin[] | undefined
 }
 
 /**
  * Cordis v4 PluginManagerService with Rollback Safety (ERROR_ISOLATED).
- * Handles builtin plugins, local `vault/plugins/`, `cordis.patch.yml` overlays,
+ * Handles unified `plugins/` directory discovery, `cordis.patch.yml` config/toggle overlays,
  * and runtime hot-enable / hot-disable without restarting the host.
  */
 export class PluginManagerService extends Service {
   private readonly records = new Map<string, ManagedPluginRecord>()
-  private readonly vaultDir: string
+  private readonly configDir: string
   private readonly builtinPluginsDir?: string | undefined
   private readonly inMemoryPlugins: DiscoveredPlugin[]
+  private toggleChain: Promise<unknown> = Promise.resolve()
 
   constructor(ctx: Context, options: PluginManagerOptions) {
     super(ctx, 'pluginManager')
-    this.vaultDir = options.vaultDir
+    this.configDir = options.configDir
     this.builtinPluginsDir = options.builtinPluginsDir
     this.inMemoryPlugins = options.inMemoryPlugins ?? []
 
@@ -67,23 +68,18 @@ export class PluginManagerService extends Service {
   }
 
   async bootstrap(): Promise<void> {
-    const discoveredList: DiscoveredPlugin[] = [...this.inMemoryPlugins]
+    const discoveredById = new Map<string, DiscoveredPlugin>()
     if (this.builtinPluginsDir) {
-      discoveredList.push(...this.scanDirectory(this.builtinPluginsDir, 'builtin'))
-    }
-    discoveredList.push(...this.scanDirectory(path.join(this.vaultDir, 'plugins'), 'vault'))
-
-    const patchFile = readPatchFile(this.vaultDir)
-    for (const entry of patchFile.patches) {
-      if (!entry.insert) continue
-      const resolvedDir = path.isAbsolute(entry.insert.path)
-        ? entry.insert.path
-        : path.resolve(this.vaultDir, entry.insert.path)
-      const plugin = this.readPluginDir(resolvedDir, 'vault')
-      if (plugin && !discoveredList.some((p) => p.manifest.id === plugin.manifest.id)) {
-        discoveredList.push(plugin)
+      for (const plugin of this.scanDirectory(this.builtinPluginsDir)) {
+        discoveredById.set(plugin.manifest.id, plugin)
       }
     }
+    for (const plugin of this.inMemoryPlugins) {
+      discoveredById.set(plugin.manifest.id, plugin)
+    }
+
+    const patchFile = readPatchFile(this.configDir)
+    const discoveredList = [...discoveredById.values()]
 
     const defaults = new Map<string, Record<string, unknown>>()
     for (const item of discoveredList) {
@@ -108,18 +104,18 @@ export class PluginManagerService extends Service {
     }
   }
 
-  private scanDirectory(dir: string, source: 'builtin' | 'vault'): DiscoveredPlugin[] {
+  private scanDirectory(dir: string): DiscoveredPlugin[] {
     if (!fs.existsSync(dir)) return []
     const items: DiscoveredPlugin[] = []
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name.startsWith('.')) continue
-      const plugin = this.readPluginDir(path.join(dir, entry.name), source)
+      const plugin = this.readPluginDir(path.join(dir, entry.name))
       if (plugin) items.push(plugin)
     }
     return items
   }
 
-  private readPluginDir(pluginDir: string, source: 'builtin' | 'vault'): DiscoveredPlugin | null {
+  private readPluginDir(pluginDir: string): DiscoveredPlugin | null {
     const pkgPath = path.join(pluginDir, 'package.json')
     if (!fs.existsSync(pkgPath)) return null
     try {
@@ -133,7 +129,7 @@ export class PluginManagerService extends Service {
         ...(pkg.zhaojian as Record<string, unknown>),
       })
       if (!parsed.success) return null
-      return { manifest: parsed.data, rootDir: pluginDir, source }
+      return { manifest: parsed.data, rootDir: pluginDir, source: 'builtin' }
     } catch {
       return null
     }
@@ -161,6 +157,10 @@ export class PluginManagerService extends Service {
   }
 
   private async activateRecord(record: ManagedPluginRecord): Promise<void> {
+    if (record.fiber) {
+      await record.fiber.dispose()
+      record.fiber = undefined
+    }
     record.status = 'LOADING'
     record.errorMessage = undefined
     const { manifest } = record.discovered
@@ -198,14 +198,24 @@ export class PluginManagerService extends Service {
     }
   }
 
-  async togglePlugin(id: string, enabled: boolean, persist = true): Promise<PluginRuntimeInfo> {
+  togglePlugin(id: string, enabled: boolean, persist = true): Promise<PluginRuntimeInfo> {
+    const task = this.toggleChain.then(() => this.runToggle(id, enabled, persist))
+    this.toggleChain = task.catch(() => {})
+    return task
+  }
+
+  private async runToggle(
+    id: string,
+    enabled: boolean,
+    persist: boolean,
+  ): Promise<PluginRuntimeInfo> {
     const record = this.records.get(id)
     if (!record) {
       throw new Error(`未找到插件: ${id}`)
     }
 
     if (persist) {
-      upsertPatchById(this.vaultDir, id, { disabled: !enabled })
+      upsertPatchById(this.configDir, id, { disabled: !enabled })
     }
 
     record.enabled = enabled
@@ -220,6 +230,22 @@ export class PluginManagerService extends Service {
       await this.activateRecord(record)
     }
 
+    return this.toRuntimeInfo(record)
+  }
+
+  updatePluginConfig(
+    id: string,
+    config: Record<string, unknown>,
+    persist = true,
+  ): PluginRuntimeInfo {
+    const record = this.records.get(id)
+    if (!record) {
+      throw new Error(`未找到插件: ${id}`)
+    }
+    record.config = { ...config }
+    if (persist) {
+      upsertPatchById(this.configDir, id, { config: { ...config } })
+    }
     return this.toRuntimeInfo(record)
   }
 

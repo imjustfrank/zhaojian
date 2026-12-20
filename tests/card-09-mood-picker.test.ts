@@ -10,11 +10,10 @@ import { PLATFORM_MODULES } from '../apps/client/src/base/platform.ts'
 import { ClientPluginLoader, type ClientPluginModule } from '../apps/client/src/loader/loader.ts'
 import { PLATFORM_IMPORT_MAP } from '../apps/host/src/base/platform-bridge.ts'
 import { createHostApp, type HostApp } from '../apps/host/src/index.ts'
-import {
-  exportMonthMoodsMarkdown,
-  type MoodDeleteResult,
-  type MoodListResult,
-  type TodayMoodSummary,
+import type {
+  MoodDeleteResult,
+  MoodListResult,
+  TodayMoodSummary,
 } from '../plugins/capture.mood-picker/server/index.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
@@ -41,11 +40,11 @@ afterEach(async () => {
   }
 })
 
-describe('CARD-09: capture.mood-picker 双端插件、留白月历与 Markdown 幂等导出', () => {
-  it('支持 5 档心情记录、按月查询、单条删除、今日摘要与 mood/YYYY-MM.md 单向幂等导出', async () => {
-    const vaultDir = makeTempDir('zj-card09-mood-')
+describe('CARD-09: capture.mood-picker 双端插件、留白月历与 SQLite 单一真相源', () => {
+  it('支持 5 档心情记录、按月查询、单条删除与今日摘要，且不双写 mood/moods Markdown 文件', async () => {
+    const homeDir = makeTempDir('zj-card09-mood-')
     const app = await createHostApp({
-      vaultDir,
+      homeDir,
       dbPath: ':memory:',
       builtinPluginsDir: BUILTIN_PLUGINS,
       startHttp: false,
@@ -113,21 +112,12 @@ describe('CARD-09: capture.mood-picker 双端插件、留白月历与 Markdown �
     expect(summary.hasLowMood).toBe(true)
     expect(summary.summaryText).toContain('😞 郁闷')
 
-    // SQLite -> mood/YYYY-MM.md 单向幂等导出
-    const marchMdPath = path.join(vaultDir, 'mood', '2026-03.md')
-    expect(fs.existsSync(marchMdPath)).toBe(true)
-    const content1 = fs.readFileSync(marchMdPath, 'utf8')
-    expect(content1).toContain('# 心情记录 · 2026-03')
-    expect(content1).toContain('2026-03-08 09:15')
-    expect(content1).toContain('😞 郁闷 [工作 / 独处] — 今天有点疲惫，想早点休息')
-    expect(content1).toContain('😄 开心 [运动] — 夜跑后神清气爽')
+    // 心情记录仅以 SQLite 为唯一真相源，不产生 mood/ 或 moods/ 冗余文件
+    expect(fs.existsSync(path.join(homeDir, 'mood'))).toBe(false)
+    expect(fs.existsSync(path.join(homeDir, 'moods'))).toBe(false)
+    expect(fs.existsSync(path.join(homeDir, 'docs', 'mood'))).toBe(false)
 
-    // 重复导出完全幂等
-    const exportedPath = exportMonthMoodsMarkdown(app.ctx.storage, '2026-03')
-    expect(exportedPath).toBe(marchMdPath)
-    expect(fs.readFileSync(marchMdPath, 'utf8')).toBe(content1)
-
-    // 单条删除同步更新 SQLite 与 mood/2026-03.md
+    // 单条删除同步更新 SQLite
     const del1 = (await app.ctx.connection.invokeUnary('mood.delete', {
       id: first.id,
     })) as MoodDeleteResult
@@ -139,20 +129,17 @@ describe('CARD-09: capture.mood-picker 双端插件、留白月历与 Markdown �
     expect(afterDelList.entries).toHaveLength(1)
     expect(afterDelList.entries[0]?.id).toBe(second.id)
 
-    const contentAfterDel1 = fs.readFileSync(marchMdPath, 'utf8')
-    expect(contentAfterDel1).not.toContain('今天有点疲惫')
-    expect(contentAfterDel1).toContain('夜跑后神清气爽')
-
-    // 删除该月最后一条后，Markdown 优雅呈现空态
     await app.ctx.connection.invokeUnary('mood.delete', { id: second.id })
-    const contentEmpty = fs.readFileSync(marchMdPath, 'utf8')
-    expect(contentEmpty).toContain('*本月暂无记录*')
+    const afterEmptyList = (await app.ctx.connection.invokeUnary('mood.list', {
+      yearMonth: '2026-03',
+    })) as MoodListResult
+    expect(afterEmptyList.entries).toHaveLength(0)
   })
 
   it('前端 TSX 挂载首页卡片与 /mood 留白日历，热卸载后前后端零残留', async () => {
-    const vaultDir = makeTempDir('zj-card09-hot-')
+    const homeDir = makeTempDir('zj-card09-hot-')
     const app = await createHostApp({
-      vaultDir,
+      homeDir,
       dbPath: ':memory:',
       port: 0,
       builtinPluginsDir: BUILTIN_PLUGINS,

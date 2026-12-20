@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createHostApp, type HostApp } from '../apps/host/src/index.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
-const DEMO_PLUGIN_SRC = path.join(ROOT, 'plugins', 'demo.echo')
+const BUILTIN_PLUGINS = path.join(ROOT, 'plugins')
 const CLIENT_DIST = path.join(ROOT, 'apps', 'client', 'dist')
 
 const apps: HostApp[] = []
@@ -22,17 +22,15 @@ afterEach(async () => {
   }
 })
 
-describe('M1.1 端到端集成验收：外部 DIY 插件扫描、window.__ZJ_BOOT__ 与双端热启停', () => {
-  it('将 demo-echo 放入 vault/plugins 后自动加载，首屏注入 __ZJ_BOOT__，热禁用后 RPC 立即清零并持久化', async () => {
-    const vaultDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zj-e2e-'))
-    dirs.push(vaultDir)
-
-    const targetPluginDir = path.join(vaultDir, 'plugins', 'demo-echo')
-    fs.cpSync(DEMO_PLUGIN_SRC, targetPluginDir, { recursive: true })
+describe('M1.1 端到端集成验收：统一插件目录扫描、window.__ZJ_BOOT__ 与双端热启停', () => {
+  it('从统一 plugins/ 目录自动加载 demo.echo，首屏注入 __ZJ_BOOT__，热禁用后 RPC 立即清零并持久化', async () => {
+    const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zj-e2e-'))
+    dirs.push(homeDir)
 
     const app = await createHostApp({
-      vaultDir,
+      homeDir,
       port: 0,
+      builtinPluginsDir: BUILTIN_PLUGINS,
       clientDistDir: CLIENT_DIST,
       startHttp: true,
     })
@@ -85,7 +83,7 @@ describe('M1.1 端到端集成验收：外部 DIY 插件扫描、window.__ZJ_BOO
     })
     expect(afterDisable.status).toBe(400)
 
-    const patchContent = fs.readFileSync(path.join(vaultDir, 'cordis.patch.yml'), 'utf8')
+    const patchContent = fs.readFileSync(path.join(homeDir, 'config', 'cordis.patch.yml'), 'utf8')
     expect(patchContent).toContain('id: demo.echo')
     expect(patchContent).toContain('disabled: true')
   })

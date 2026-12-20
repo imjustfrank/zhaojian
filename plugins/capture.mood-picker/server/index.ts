@@ -1,6 +1,4 @@
 import crypto from 'node:crypto'
-import fs from 'node:fs'
-import path from 'node:path'
 import { MoodLogInputSchema } from '@zhaojian/shared/schemas'
 import type { MoodEntry } from '@zhaojian/shared/types'
 import type { Context } from 'cordis'
@@ -74,39 +72,6 @@ function formatTime(ts: number): string {
   return `${hh}:${mm}`
 }
 
-/**
- * Unidirectional idempotent projection from SQLite (via ctx.storage) to
- * `<vaultDir>/mood/YYYY-MM.md`.
- */
-export function exportMonthMoodsMarkdown(
-  storage: Pick<Context['storage'], 'vaultDir' | 'listMoodsByMonth'>,
-  yearMonth: string,
-): string {
-  if (!YEAR_MONTH_RE.test(yearMonth)) {
-    throw new Error(`无效的月份格式: ${yearMonth}，请使用 YYYY-MM`)
-  }
-  const entries = storage.listMoodsByMonth(yearMonth)
-  const dir = path.join(storage.vaultDir, 'mood')
-  fs.mkdirSync(dir, { recursive: true })
-  const filePath = path.join(dir, `${yearMonth}.md`)
-
-  const lines: string[] = [`# 心情记录 · ${yearMonth}`, '']
-  if (entries.length === 0) {
-    lines.push('*本月暂无记录*')
-  } else {
-    for (const entry of entries) {
-      const tagPart = entry.tags.length > 0 ? ` [${entry.tags.join(' / ')}]` : ''
-      const notePart = entry.note ? ` — ${entry.note}` : ''
-      lines.push(
-        `- **${formatDate(entry.recordedAt)} ${formatTime(entry.recordedAt)}** ${MOOD_LEVEL_LABELS[entry.level]}${tagPart}${notePart}`,
-      )
-    }
-  }
-
-  fs.writeFileSync(filePath, `${lines.join('\n')}\n`, 'utf8')
-  return filePath
-}
-
 function buildTodayMoodSummary(
   storage: Pick<Context['storage'], 'listMoodsByMonth'>,
   dateStr: string,
@@ -142,16 +107,10 @@ function buildTodayMoodSummary(
 
 /**
  * 心情点选后端插件（LOCAL_ONLY）：
- * - 通过 ctx.storage 读写 SQLite 唯一真相源，并单向幂等导出 `mood/YYYY-MM.md`
+ * - 通过 ctx.storage 读写 SQLite 唯一真相源（高频结构化记录不双写散落 Markdown）
  * - 注册 mood.record / mood.list / mood.delete / mood.todaySummary RPC（由 ctx.effect 自动 LIFO 注销）
  */
 export function apply(ctx: Context): void {
-  const entryMonthIndex = new Map<string, string>()
-
-  ctx.effect(() => () => {
-    entryMonthIndex.clear()
-  })
-
   ctx.connection.registerRpc(ctx, name, 'mood.record', (params) => {
     const raw = (params ?? {}) as Record<string, unknown>
     const parsed = MoodLogInputSchema.parse({
@@ -183,9 +142,6 @@ export function apply(ctx: Context): void {
     }
 
     ctx.storage.insertMood(entry)
-    const yearMonth = formatYearMonth(entry.recordedAt)
-    entryMonthIndex.set(entry.id, yearMonth)
-    exportMonthMoodsMarkdown(ctx.storage, yearMonth)
 
     ctx.emit('mood:logged', {
       id: entry.id,
@@ -203,9 +159,6 @@ export function apply(ctx: Context): void {
       throw new Error(`无效的月份格式: ${yearMonth}，请使用 YYYY-MM`)
     }
     const entries = ctx.storage.listMoodsByMonth(yearMonth)
-    for (const entry of entries) {
-      entryMonthIndex.set(entry.id, yearMonth)
-    }
     return { yearMonth, entries }
   })
 
@@ -215,16 +168,7 @@ export function apply(ctx: Context): void {
       throw new Error('删除心情记录时必须提供有效的 id')
     }
     const id = raw.id.trim()
-    const targetMonth =
-      raw.yearMonth && YEAR_MONTH_RE.test(raw.yearMonth)
-        ? raw.yearMonth
-        : (entryMonthIndex.get(id) ?? formatYearMonth(Date.now()))
-
     const deleted = ctx.storage.deleteMood(id)
-    if (deleted) {
-      entryMonthIndex.delete(id)
-      exportMonthMoodsMarkdown(ctx.storage, targetMonth)
-    }
     return { id, deleted }
   })
 

@@ -53,9 +53,9 @@ describe('CARD-07: PLATFORM_MODULES importmap 桥接与双端 TS/TSX 插件转�
     }
     expect(parsedSourceMap.imports).toEqual(PLATFORM_IMPORT_MAP)
 
-    const vaultDir = makeTempDir('zj-card07-importmap-')
+    const homeDir = makeTempDir('zj-card07-importmap-')
     const app = await createHostApp({
-      vaultDir,
+      homeDir,
       dbPath: ':memory:',
       port: 0,
       clientDistDir: CLIENT_DIST,
@@ -133,9 +133,9 @@ describe('CARD-07: PLATFORM_MODULES importmap 桥接与双端 TS/TSX 插件转�
   })
 
   it('内置 TS/TSX 样板 plugins/demo.echo 零多实例渲染、双端 RPC 通信与热卸载零残留', async () => {
-    const vaultDir = makeTempDir('zj-card07-echo-')
+    const homeDir = makeTempDir('zj-card07-echo-')
     const app = await createHostApp({
-      vaultDir,
+      homeDir,
       dbPath: ':memory:',
       port: 0,
       builtinPluginsDir: BUILTIN_PLUGINS,
@@ -216,9 +216,10 @@ describe('CARD-07: PLATFORM_MODULES importmap 桥接与双端 TS/TSX 插件转�
     expect(app.ctx.connection.hasRpc('demo.echo')).toBe(false)
   })
 
-  it('支持 vault/plugins 下的多文件 TSX 插件打包与子文件修改热更新缓存失效', async () => {
-    const vaultDir = makeTempDir('zj-card07-multifile-')
-    const pluginDir = path.join(vaultDir, 'plugins', 'multi-tsx')
+  it('支持多文件 TSX 插件打包与子文件修改热更新缓存失效', async () => {
+    const homeDir = makeTempDir('zj-card07-multifile-')
+    const pluginsRoot = makeTempDir('zj-card07-plugins-')
+    const pluginDir = path.join(pluginsRoot, 'multi-tsx')
     fs.mkdirSync(path.join(pluginDir, 'client'), { recursive: true })
     fs.mkdirSync(path.join(pluginDir, 'server'), { recursive: true })
 
@@ -270,9 +271,10 @@ export function apply() {
     )
 
     const app = await createHostApp({
-      vaultDir,
+      homeDir,
       dbPath: ':memory:',
       port: 0,
+      builtinPluginsDir: pluginsRoot,
       startHttp: true,
     })
     apps.push(app)

@@ -1,5 +1,11 @@
-import type { AiConfig, UserPreferences, WisdomDensity } from '@zhaojian/shared/types'
+import type {
+  AiConfig,
+  DocumentSyncResult,
+  UserPreferences,
+  WisdomDensity,
+} from '@zhaojian/shared/types'
 import { Button, Card, Input, Notice } from '@zhaojian/ui-primitives'
+import { useSlotList } from '@zhaojian/ui-slots'
 import type { ReactNode } from 'react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useClientApp } from '../base/context.ts'
@@ -7,21 +13,27 @@ import type { ClientPluginHost, ClientPluginLoader } from '../loader/loader.ts'
 
 function SettingsPage() {
   const app = useClientApp()
+  const settingsSections = useSlotList(app.slots, 'settings.sections')
   const [ai, setAi] = useState<AiConfig>({
     baseUrl: 'http://127.0.0.1:11434/v1',
     apiKey: '',
     model: '',
   })
   const [prefs, setPrefs] = useState<UserPreferences>(app.store.getSnapshot().preferences)
+  const [activeDocsDir, setActiveDocsDir] = useState<string>(app.boot.docsDir)
+  const [syncResult, setSyncResult] = useState<{ tone: 'success' | 'danger'; text: string } | null>(
+    null,
+  )
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null)
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
 
   useEffect(() => {
     void app.connection
-      .call<{ ai: AiConfig; preferences: UserPreferences }>('settings.get')
+      .call<{ ai: AiConfig; preferences: UserPreferences; docsDir: string }>('settings.get')
       .then((res) => {
         setAi(res.ai)
         setPrefs(res.preferences)
+        setActiveDocsDir(res.docsDir)
       })
   }, [app])
 
@@ -41,14 +53,33 @@ function SettingsPage() {
   const onSave = async () => {
     setSavedMsg(null)
     try {
-      const res = await app.connection.call<{ ai: AiConfig; preferences: UserPreferences }>(
-        'settings.save',
-        { ai, preferences: prefs },
-      )
+      const res = await app.connection.call<{
+        ai: AiConfig
+        preferences: UserPreferences
+        docsDir: string
+      }>('settings.save', { ai, preferences: prefs })
       app.store.updatePreferencesLocal(res.preferences)
-      setSavedMsg('已保存到本机 vault/cordis.patch.yml')
+      setActiveDocsDir(res.docsDir)
+      setSavedMsg('已保存到本机 config/cordis.patch.yml')
     } catch (err) {
       setSavedMsg(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const onSyncDocs = async () => {
+    setSyncResult(null)
+    try {
+      const res = await app.connection.call<DocumentSyncResult>('docs.sync', {})
+      setActiveDocsDir(res.docsDir)
+      setSyncResult({
+        tone: 'success',
+        text: `文档索引已同步：共 ${res.total} 篇 Markdown（新增/更新 ${res.updated}，清理 ${res.removed}）。`,
+      })
+    } catch (err) {
+      setSyncResult({
+        tone: 'danger',
+        text: `刷新文档索引失败：${err instanceof Error ? err.message : String(err)}`,
+      })
     }
   }
 
@@ -127,6 +158,7 @@ function SettingsPage() {
                 borderRadius: '10px',
                 border: '1px solid var(--zj-border)',
                 background: 'var(--zj-surface)',
+                color: 'var(--zj-text)',
               }}
             >
               <option value="gentle">柔和白话</option>
@@ -158,6 +190,38 @@ function SettingsPage() {
           {savedMsg && <Notice tone="success">{savedMsg}</Notice>}
         </div>
       </Card>
+
+      <Card
+        title="文档目录（Markdown 真相源）"
+        subtitle="可直接指向本机已有的日记/笔记文件夹（原地索引读写，不拷贝副本）；留空则使用默认 docs/ 目录"
+      >
+        <div style={{ display: 'grid', gap: '12px' }}>
+          <div style={{ display: 'grid', gap: '6px', fontSize: '13px' }}>
+            <label htmlFor="pref-docs-dir">文档目录路径（支持绝对路径或 ~/ 开头）</label>
+            <Input
+              id="pref-docs-dir"
+              value={prefs.docsDir}
+              onChange={(e) => setPrefs({ ...prefs, docsDir: e.target.value })}
+              placeholder={`${app.boot.homeDir}/docs`}
+            />
+          </div>
+          <div style={{ fontSize: '12px', color: 'var(--zj-muted)' }}>
+            当前生效目录：<code>{activeDocsDir}</code>
+          </div>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <Button onClick={() => void onSave()}>保存文档目录</Button>
+            <Button variant="secondary" onClick={() => void onSyncDocs()}>
+              刷新文档索引
+            </Button>
+          </div>
+          {syncResult && <Notice tone={syncResult.tone}>{syncResult.text}</Notice>}
+        </div>
+      </Card>
+
+      {settingsSections.map((section) => {
+        const SectionComp = section.component
+        return <SectionComp key={section.id} />
+      })}
     </div>
   )
 }
@@ -205,8 +269,8 @@ function OnboardingOverlay({ children }: { children: ReactNode }) {
               <strong>不需要每天都来，也不需要写什么。</strong>
             </p>
             <p style={{ margin: '0 0 18px', fontSize: '13px', color: 'var(--zj-muted)' }}>
-              所有记录 100% 留在本机 Vault（SQLite + 可读 Markdown）。建议先配置本机 Ollama
-              或常用模型 API。
+              所有配置与数据 100% 留在本机（SQLite 存结构化记录，Markdown
+              存长文日记）。建议先配置本机 Ollama 或常用模型 API。
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
               <Button variant="ghost" onClick={() => void finishOnboarding(false)}>

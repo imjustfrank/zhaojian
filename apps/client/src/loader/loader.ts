@@ -27,6 +27,7 @@ export class ClientPluginLoader implements ClientAppHandle {
   readonly boot: BootPayload
 
   private readonly fibers = new Map<string, Fiber>()
+  private toggleChain: Promise<unknown> = Promise.resolve()
 
   constructor(boot: BootPayload) {
     this.boot = boot
@@ -99,7 +100,13 @@ export class ClientPluginLoader implements ClientAppHandle {
     }
   }
 
-  async togglePlugin(id: string, enabled: boolean): Promise<PluginRuntimeInfo> {
+  togglePlugin(id: string, enabled: boolean): Promise<PluginRuntimeInfo> {
+    const task = this.toggleChain.then(() => this.runToggle(id, enabled))
+    this.toggleChain = task.catch(() => {})
+    return task
+  }
+
+  private async runToggle(id: string, enabled: boolean): Promise<PluginRuntimeInfo> {
     const updated = await this.connection.call<PluginRuntimeInfo>('plugins.toggle', { id, enabled })
 
     if (!enabled || updated.status !== 'ACTIVE') {

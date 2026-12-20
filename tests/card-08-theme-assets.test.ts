@@ -236,9 +236,9 @@ describe('CARD-08: 初次见面题库、三档佛学映照模板与温润浅色�
     expect(Object.keys(SERENE_LIGHT_TOKENS).sort()).toEqual([...new Set(cssVarNames)].sort())
 
     // Mount backend + fetch transpiled client bundle via HostApp
-    const vaultDir = makeTempDir('zj-card08-theme-')
+    const homeDir = makeTempDir('zj-card08-theme-')
     const app = await createHostApp({
-      vaultDir,
+      homeDir,
       dbPath: ':memory:',
       port: 0,
       builtinPluginsDir: BUILTIN_PLUGINS,

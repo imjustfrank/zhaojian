@@ -8,15 +8,14 @@ export interface ResolvedPluginPatch {
   id: string
   disabled: boolean
   config: Record<string, unknown>
-  insertPath?: string | undefined
 }
 
-export function getPatchFilePath(vaultDir: string): string {
-  return path.join(vaultDir, 'cordis.patch.yml')
+export function getPatchFilePath(configDir: string): string {
+  return path.join(configDir, 'cordis.patch.yml')
 }
 
-export function readPatchFile(vaultDir: string): CordisPatchFile {
-  const filePath = getPatchFilePath(vaultDir)
+export function readPatchFile(configDir: string): CordisPatchFile {
+  const filePath = getPatchFilePath(configDir)
   if (!fs.existsSync(filePath)) {
     return { patches: [] }
   }
@@ -30,9 +29,9 @@ export function readPatchFile(vaultDir: string): CordisPatchFile {
   return validated.data
 }
 
-export function writePatchFile(vaultDir: string, data: CordisPatchFile): void {
-  fs.mkdirSync(vaultDir, { recursive: true })
-  const filePath = getPatchFilePath(vaultDir)
+export function writePatchFile(configDir: string, data: CordisPatchFile): void {
+  fs.mkdirSync(configDir, { recursive: true })
+  const filePath = getPatchFilePath(configDir)
   const content = YAML.stringify(data)
   fs.writeFileSync(filePath, content, 'utf8')
 }
@@ -42,7 +41,6 @@ export function writePatchFile(vaultDir: string, data: CordisPatchFile): void {
  * - Target by plugin `id`
  * - Whole-entry replacement of `config` (last write wins, no recursive deep merge)
  * - `disabled` toggles activation
- * - `insert` dynamically registers external vault plugins
  */
 export function resolvePluginPatches(
   defaults: Map<string, Record<string, unknown>>,
@@ -54,22 +52,11 @@ export function resolvePluginPatches(
   }
 
   for (const entry of patchFile.patches) {
-    if (entry.insert) {
-      result.set(entry.insert.id, {
-        id: entry.insert.id,
-        disabled: false,
-        config: { ...(entry.insert.config ?? {}) },
-        insertPath: entry.insert.path,
-      })
-      continue
-    }
-    if (!entry.id) continue
     const prev = result.get(entry.id) ?? { id: entry.id, disabled: false, config: {} }
     result.set(entry.id, {
       id: entry.id,
       disabled: entry.disabled ?? prev.disabled,
       config: entry.config !== undefined ? { ...entry.config } : prev.config,
-      insertPath: prev.insertPath,
     })
   }
 
@@ -77,12 +64,12 @@ export function resolvePluginPatches(
 }
 
 export function upsertPatchById(
-  vaultDir: string,
+  configDir: string,
   id: string,
   update: { disabled?: boolean | undefined; config?: Record<string, unknown> | undefined },
 ): CordisPatchFile {
-  const file = readPatchFile(vaultDir)
-  const idx = file.patches.findIndex((p) => p.id === id && !p.insert)
+  const file = readPatchFile(configDir)
+  const idx = file.patches.findIndex((p) => p.id === id)
   const existing = idx >= 0 ? file.patches[idx] : undefined
   const nextEntry = {
     id,
@@ -103,6 +90,6 @@ export function upsertPatchById(
   } else {
     file.patches.push(nextEntry)
   }
-  writePatchFile(vaultDir, file)
+  writePatchFile(configDir, file)
   return file
 }
