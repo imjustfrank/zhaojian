@@ -356,29 +356,31 @@ patches:
 
 ```text
 zhaojian/
-├── docs/                            # 产品、路线图与技术架构文档
+├── docs/                            # 产品、路线图、技术架构与目录设计文档
 │   ├── prd.md
 │   ├── roadmap.md
-│   └── tech_design.md
-├── packages/
-│   ├── shared/                      # 0 运行时依赖的纯 TS 领域接口、RPC 契约与少量边界 Zod Schema
+│   ├── tech_design.md
+│   └── directory_architecture_analysis.md
+├── packages/                        # [公共 SDK 层] 宿主与插件共同 import 的契约与基础库
+│   ├── shared/                      # 0 运行时依赖的纯 TS 领域接口、RPC 契约与 3 处边界 Zod Schema
 │   ├── ui-slots/                    # 对标 dsh-client-ui-slots：强类型 5 类插槽内核（纯 TS，与业务解耦）
 │   └── ui-primitives/               # 对标 dsh-client-ui-primitives：温润静雅基础 React 原子组件与主题变量
-├── apps/
-│   ├── host/                        # 后端 Node 宿主：Server Cordis + zhaojian-base (webServer/connection/storage/ai/loader)
-│   ├── client/                      # 前端 Web 宿主：Client Cordis + PLATFORM_MODULES + App Shell + 插件中心
+├── apps/                            # [可运行宿主层] 本地双端宿主进程与窗口外壳
+│   ├── host/                        # 后端 Node 宿主：Server Cordis + src/base/ (web-server/connection/storage/ai) + src/loader/ (loader/patch)
+│   ├── client/                      # 前端 Web 宿主：Client Cordis + src/base/ + src/loader/ + src/system/ (插件中心/引导) + src/shell/
 │   └── desktop/                     # [V2] Tauri 2.0 薄原生壳（托管 host Sidecar + 系统托盘）
-├── plugins/                         # 官方内置插件源码目录（双端同构结构，V1 不拆繁琐独立构建链）
+├── plugins/                         # [统一插件层] 所有内置插件、参考样板与新增开发插件（双端同构，严禁跨插件直接 import）
+│   ├── demo.echo/                   # [V1] 最小双端热插拔参考样板插件
 │   ├── capture.mood-picker/         # [V1] 5 档表情心情 + 留白心情日历
 │   ├── capture.mind-chat/           # [V1] 随心记流式对话界面
 │   ├── skill.mind-ask/              # [V1/V2] 随心问确定性状态机 + assets/questions.yaml
 │   ├── wisdom.buddhism/             # [V1] 佛学智慧映照 + assets/prompts/
 │   ├── core.daily-page/             # [V1] 《今日一页》瀑布流汇总与稀疏态降级
 │   └── theme.serene-light/          # [V1] 温润静雅默认主题
-├── examples/
-│   └── vault-plugins/               # [V1] 独立 DIY 验证插件样板（如 wisdom.stoicism / widget.daily-quote）
-├── pnpm-workspace.yaml
-└── package.json                     # 根命令：pnpm dev / pnpm start (单进程一键启动) / pnpm test
+├── scripts/                         # 照见专属 0-Token AST 架构守卫（arch_lint.mjs，由 rail check 自动执行）
+├── Makefile                         # 统一薄入口（make check / make format / make review / make build）
+├── tests/                           # 跨端集成验收（E2E）与工程护栏自测
+└── package.json                     # npm workspaces 根配置：npm run dev / npm start (一键启动) / npm test
 ```
 
 ### 7.2 自动化测试策略
@@ -398,6 +400,6 @@ zhaojian/
 
 | 版本 | 核心目标 | 架构与生态演进焦点 |
 | :--- | :--- | :--- |
-| **V1 · 骨架立住，镜子能照** | 本地 Web 单命令一键启动；跑通 DSH 双端 Cordis 生态 + L0 每日闭环 | 双端 Cordis v4 + `zhaojian-base`（RPC/Stream + 原生 SQL 封装 + 单向 Markdown + OpenAI/Ollama 网关）+ `PLATFORM_MODULES` / `ui-slots` / `ui-primitives` + `cordis.patch.yml` + 5 核心插件 + 1 个外部 DIY 样板插件 |
+| **V1 · 骨架立住，镜子能照** | 本地 Web 单命令一键启动；跑通 DSH 双端 Cordis 生态 + L0 每日闭环 | 双端 Cordis v4 + `zhaojian-base`（RPC/Stream + 原生 SQL 封装 + 单向 Markdown + OpenAI/Ollama 网关）+ `PLATFORM_MODULES` / `ui-slots` / `ui-primitives` + `cordis.patch.yml` + `plugins/` 统一插件目录（5 核心插件 + 默认主题 + `demo.echo` 样板插件） |
 | **V2 · 生态长丰满，住进日常** | 内核零业务改动，纯增纵向记忆与可选插件 + 桌面常驻 | 新增 `memory.open-thread`（7 条硬编码回访红线）、`core.character-profile`、`insight.periodic-report`、日记/行程/摘录/语音/FTS5 `trigram` 检索插件、预设 Bundle 与插件脚手架 + **Tauri 2.0 桌面端（优先 macOS）** |
 | **V3 · 自生长生态，千人千面** | 高敏无感观察插件 + DSH 式 AI Creator Mode | 新增 `capture.screen-observer`（`LOCAL_ONLY` + 阅后即焚 + 空闲/pHash 控能耗）、首页自由拖拽画布、**对话生成并热挂载插件（Creator Mode）** 及按需 Python 桥接插件 |
