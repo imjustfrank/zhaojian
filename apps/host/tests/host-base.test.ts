@@ -3,8 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createHostApp, type HostApp } from '../src/index.ts'
-import type { DiscoveredPlugin } from '../src/kernel/loader.ts'
-import { resolvePluginPatches } from '../src/kernel/patch.ts'
+import type { DiscoveredPlugin } from '../src/loader/loader.ts'
+import { resolvePluginPatches } from '../src/loader/patch.ts'
 
 const activeApps: HostApp[] = []
 const tempDirs: string[] = []

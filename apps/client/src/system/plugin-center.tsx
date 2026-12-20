@@ -1,8 +1,8 @@
 import type { PluginRuntimeInfo } from '@zhaojian/shared/types'
 import { Badge, Button, Card, Notice } from '@zhaojian/ui-primitives'
 import { useState, useSyncExternalStore } from 'react'
-import type { ClientPluginHost, ClientRuntime } from '../runtime/boot.ts'
-import { useClientRuntime } from '../runtime/context.ts'
+import { useClientApp } from '../base/context.ts'
+import type { ClientPluginHost, ClientPluginLoader } from '../loader/loader.ts'
 
 function statusTone(status: PluginRuntimeInfo['status']) {
   if (status === 'ACTIVE') return 'success' as const
@@ -12,8 +12,12 @@ function statusTone(status: PluginRuntimeInfo['status']) {
 }
 
 function PluginCenterPage() {
-  const runtime = useClientRuntime()
-  const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot, runtime.getSnapshot)
+  const app = useClientApp()
+  const state = useSyncExternalStore(
+    app.store.subscribe,
+    app.store.getSnapshot,
+    app.store.getSnapshot,
+  )
   const [busyId, setBusyId] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
 
@@ -21,7 +25,7 @@ function PluginCenterPage() {
     setBusyId(plugin.id)
     setFeedback(null)
     try {
-      const updated = await runtime.togglePlugin(plugin.id, !plugin.enabled)
+      const updated = await app.togglePlugin(plugin.id, !plugin.enabled)
       setFeedback(
         `插件「${updated.title}」已${updated.enabled ? '热启用' : '热禁用并清理副作用'}。`,
       )
@@ -47,7 +51,7 @@ function PluginCenterPage() {
       {state.plugins.length === 0 ? (
         <Card title="尚未发现外部或业务插件">
           <p style={{ margin: 0, fontSize: '14px', color: 'var(--zj-muted)' }}>
-            可将插件放入本机 <code>{runtime.boot.vaultDir}/plugins/</code> 目录，或等待 M1.2
+            可将插件放入本机 <code>{app.boot.vaultDir}/plugins/</code> 目录，或等待 M1.2
             内置插件上架。
           </p>
         </Card>
@@ -89,8 +93,8 @@ function PluginCenterPage() {
   )
 }
 
-export function registerPluginCenter(runtime: ClientRuntime) {
-  runtime.mountBuiltinClientPlugin('core.plugin-center', (host: ClientPluginHost) => {
+export function registerPluginCenter(loader: ClientPluginLoader) {
+  loader.mountSystemPlugin('core.plugin-center', (host: ClientPluginHost) => {
     host.ctx.effect(() =>
       host.slots.registerList('sidebar.nav', 'core.plugin-center', {
         id: 'nav.plugins',

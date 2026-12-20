@@ -12,8 +12,8 @@ import { AiService } from './base/ai.ts'
 import { ConnectionService } from './base/connection.ts'
 import { StorageService } from './base/storage.ts'
 import { type RunningWebServer, startWebServer } from './base/web-server.ts'
-import { type DiscoveredPlugin, PluginManagerService } from './kernel/loader.ts'
-import { readPatchFile, resolvePluginPatches, upsertPatchById } from './kernel/patch.ts'
+import { type DiscoveredPlugin, PluginManagerService } from './loader/loader.ts'
+import { readPatchFile, resolvePluginPatches, upsertPatchById } from './loader/patch.ts'
 
 export interface HostAppOptions {
   vaultDir?: string | undefined

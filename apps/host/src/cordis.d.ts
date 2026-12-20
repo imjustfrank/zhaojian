@@ -1,7 +1,7 @@
 import type { AiService } from './base/ai.ts'
 import type { ConnectionService } from './base/connection.ts'
 import type { StorageService } from './base/storage.ts'
-import type { PluginManagerService } from './kernel/loader.ts'
+import type { PluginManagerService } from './loader/loader.ts'
 
 declare module 'cordis' {
   interface Context {

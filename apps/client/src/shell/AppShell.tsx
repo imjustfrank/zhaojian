@@ -2,15 +2,19 @@ import { Card } from '@zhaojian/ui-primitives'
 import { useSlotKeyed, useSlotList, useSlotSingle } from '@zhaojian/ui-slots'
 import type { ReactNode } from 'react'
 import { useSyncExternalStore } from 'react'
-import type { ClientRuntime } from '../runtime/boot.ts'
+import type { ClientAppHandle } from '../base/context.ts'
 
-export function AppShell({ runtime }: { runtime: ClientRuntime }) {
-  const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot, runtime.getSnapshot)
-  const Brand = useSlotSingle(runtime.slots, 'shell.brand')
-  const navItems = useSlotList(runtime.slots, 'sidebar.nav')
-  const homeWidgets = useSlotList(runtime.slots, 'home.widgets')
-  const activeRoute = useSlotKeyed(runtime.slots, 'page.routes', state.currentRoute)
-  const overlays = useSlotList(runtime.slots, 'shell.overlay')
+export function AppShell({ app }: { app: ClientAppHandle }) {
+  const state = useSyncExternalStore(
+    app.store.subscribe,
+    app.store.getSnapshot,
+    app.store.getSnapshot,
+  )
+  const Brand = useSlotSingle(app.slots, 'shell.brand')
+  const navItems = useSlotList(app.slots, 'sidebar.nav')
+  const homeWidgets = useSlotList(app.slots, 'home.widgets')
+  const activeRoute = useSlotKeyed(app.slots, 'page.routes', state.currentRoute)
+  const overlays = useSlotList(app.slots, 'shell.overlay')
 
   const mainContent: ReactNode =
     state.currentRoute === '/' ? (
@@ -86,7 +90,7 @@ export function AppShell({ runtime }: { runtime: ClientRuntime }) {
         <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <button
             type="button"
-            onClick={() => runtime.navigate('/')}
+            onClick={() => app.store.navigate('/')}
             style={{
               textAlign: 'left',
               padding: '9px 12px',
@@ -108,7 +112,7 @@ export function AppShell({ runtime }: { runtime: ClientRuntime }) {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => runtime.navigate(item.route)}
+                onClick={() => app.store.navigate(item.route)}
                 style={{
                   textAlign: 'left',
                   padding: '9px 12px',

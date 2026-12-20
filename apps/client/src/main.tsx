@@ -1,28 +1,29 @@
 import '@zhaojian/ui-primitives/tokens.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { registerPluginCenter } from './builtin/plugin-center.tsx'
-import { registerSettingsAndOnboarding } from './builtin/settings-and-onboarding.tsx'
-import { ClientRuntime, resolveBootPayload } from './runtime/boot.ts'
-import { RuntimeContext } from './runtime/context.ts'
+import { ClientContext } from './base/context.ts'
+import { resolveBootPayload } from './base/platform.ts'
+import { ClientPluginLoader } from './loader/loader.ts'
 import { AppShell } from './shell/AppShell.tsx'
+import { registerPluginCenter } from './system/plugin-center.tsx'
+import { registerSettingsAndOnboarding } from './system/settings-and-onboarding.tsx'
 
 async function start() {
   const boot = await resolveBootPayload()
-  const runtime = new ClientRuntime(boot)
+  const loader = new ClientPluginLoader(boot)
 
-  registerPluginCenter(runtime)
-  registerSettingsAndOnboarding(runtime)
-  await runtime.bootstrapExternalPlugins()
+  registerPluginCenter(loader)
+  registerSettingsAndOnboarding(loader)
+  await loader.bootstrapExternalPlugins()
 
   const rootEl = document.getElementById('root')
   if (!rootEl) throw new Error('Missing #root element')
 
   createRoot(rootEl).render(
     <StrictMode>
-      <RuntimeContext.Provider value={runtime}>
-        <AppShell runtime={runtime} />
-      </RuntimeContext.Provider>
+      <ClientContext.Provider value={loader}>
+        <AppShell app={loader} />
+      </ClientContext.Provider>
     </StrictMode>,
   )
 }

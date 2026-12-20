@@ -2,33 +2,33 @@ import type { AiConfig, UserPreferences, WisdomDensity } from '@zhaojian/shared/
 import { Button, Card, Input, Notice } from '@zhaojian/ui-primitives'
 import type { ReactNode } from 'react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { ClientPluginHost, ClientRuntime } from '../runtime/boot.ts'
-import { useClientRuntime } from '../runtime/context.ts'
+import { useClientApp } from '../base/context.ts'
+import type { ClientPluginHost, ClientPluginLoader } from '../loader/loader.ts'
 
 function SettingsPage() {
-  const runtime = useClientRuntime()
+  const app = useClientApp()
   const [ai, setAi] = useState<AiConfig>({
     baseUrl: 'http://127.0.0.1:11434/v1',
     apiKey: '',
     model: '',
   })
-  const [prefs, setPrefs] = useState<UserPreferences>(runtime.getSnapshot().preferences)
+  const [prefs, setPrefs] = useState<UserPreferences>(app.store.getSnapshot().preferences)
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null)
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
 
   useEffect(() => {
-    void runtime.connection
+    void app.connection
       .call<{ ai: AiConfig; preferences: UserPreferences }>('settings.get')
       .then((res) => {
         setAi(res.ai)
         setPrefs(res.preferences)
       })
-  }, [runtime])
+  }, [app])
 
   const onTest = async () => {
     setTestResult(null)
     try {
-      const res = await runtime.connection.call<{ ok: boolean; message: string }>(
+      const res = await app.connection.call<{ ok: boolean; message: string }>(
         'ai.testConnection',
         ai,
       )
@@ -41,11 +41,11 @@ function SettingsPage() {
   const onSave = async () => {
     setSavedMsg(null)
     try {
-      const res = await runtime.connection.call<{ ai: AiConfig; preferences: UserPreferences }>(
+      const res = await app.connection.call<{ ai: AiConfig; preferences: UserPreferences }>(
         'settings.save',
         { ai, preferences: prefs },
       )
-      runtime.updatePreferencesLocal(res.preferences)
+      app.store.updatePreferencesLocal(res.preferences)
       setSavedMsg('已保存到本机 vault/cordis.patch.yml')
     } catch (err) {
       setSavedMsg(err instanceof Error ? err.message : String(err))
@@ -163,16 +163,20 @@ function SettingsPage() {
 }
 
 function OnboardingOverlay({ children }: { children: ReactNode }) {
-  const runtime = useClientRuntime()
-  const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot, runtime.getSnapshot)
+  const app = useClientApp()
+  const state = useSyncExternalStore(
+    app.store.subscribe,
+    app.store.getSnapshot,
+    app.store.getSnapshot,
+  )
   const [dismissed, setDismissed] = useState(state.preferences.onboardingCompleted)
 
   const finishOnboarding = async (goSettings: boolean) => {
     setDismissed(true)
     const next = { ...state.preferences, onboardingCompleted: true }
-    runtime.updatePreferencesLocal(next)
-    await runtime.connection.call('settings.save', { preferences: next })
-    if (goSettings) runtime.navigate('/settings')
+    app.store.updatePreferencesLocal(next)
+    await app.connection.call('settings.save', { preferences: next })
+    if (goSettings) app.store.navigate('/settings')
   }
 
   return (
@@ -217,8 +221,8 @@ function OnboardingOverlay({ children }: { children: ReactNode }) {
   )
 }
 
-export function registerSettingsAndOnboarding(runtime: ClientRuntime) {
-  runtime.mountBuiltinClientPlugin('core.settings', (host: ClientPluginHost) => {
+export function registerSettingsAndOnboarding(loader: ClientPluginLoader) {
+  loader.mountSystemPlugin('core.settings', (host: ClientPluginHost) => {
     host.ctx.effect(() =>
       host.slots.registerList('sidebar.nav', 'core.settings', {
         id: 'nav.settings',

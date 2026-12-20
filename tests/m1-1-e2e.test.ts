@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createHostApp, type HostApp } from '../apps/host/src/index.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
-const DEMO_PLUGIN_SRC = path.join(ROOT, 'examples', 'vault-plugins', 'demo-echo')
+const DEMO_PLUGIN_SRC = path.join(ROOT, 'plugins', 'demo.echo')
 const CLIENT_DIST = path.join(ROOT, 'apps', 'client', 'dist')
 
 const apps: HostApp[] = []
